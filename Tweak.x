@@ -192,11 +192,27 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
 
         if (prefSliderShowHandle && handleView) {
             CGFloat overhang = isHUD ? 6.0 : 8.0;
-            CGFloat hW = W + overhang;
             CGFloat hH = isHUD ? 3.5 : 5.0;
             CGFloat padY = isHUD ? 4.0 : 6.0;
-            CGFloat handleY = sFrame.origin.y + fmax(padY, fmin(H - padY, H - H * clamped));
-            handleView.frame = CGRectMake(sFrame.origin.x - overhang / 2.0, handleY - hH / 2.0, hW, hH);
+            CGFloat localY = fmax(padY, fmin(H - padY, H - H * clamped));
+            CGFloat barW = W;
+            CGFloat effR = fmin(targetR, W / 2.0);
+            if (effR > 0.5) {
+                CGFloat dy = 0.0;
+                if (localY < effR) {
+                    dy = effR - localY;
+                } else if (localY > H - effR) {
+                    dy = localY - (H - effR);
+                }
+                if (dy > 0.0) {
+                    CGFloat chord = sqrt(fmax(0.0, effR * effR - dy * dy));
+                    barW = (W - 2.0 * effR) + 2.0 * chord;
+                }
+            }
+            CGFloat scaledOverhang = overhang * (W > 0.0 ? (barW / W) : 1.0);
+            CGFloat hW = fmax(isHUD ? 10.0 : 18.0, barW + scaledOverhang);
+            CGFloat handleY = sFrame.origin.y + localY;
+            handleView.frame = CGRectMake(sFrame.origin.x + (W - hW) / 2.0, handleY - hH / 2.0, hW, hH);
             handleView.layer.cornerRadius = hH / 2.0;
             handleView.backgroundColor = [monet accentPrimaryColor:isDark];
             handleView.layer.borderWidth = 0.0;
