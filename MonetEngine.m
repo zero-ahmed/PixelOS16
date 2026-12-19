@@ -26,24 +26,60 @@
         _seedHue = 0.60; // Calm Pixel Blue fallback
         _seedSaturation = 0.42;
         _hasWallpaperSeed = NO;
-        [self reloadFromWallpaper];
     }
     return self;
 }
 
 - (UIImage *)safeReadWallpaperImage {
-    // 1. Try SpringBoard's active SBWallpaperController image directly
+    // Wait until SpringBoard UIApplication is fully up
+    if (![UIApplication sharedApplication]) return nil;
+
+    // 1. Read iOS cpbitmap wallpaper files via AppSupport (safe, no SpringBoard singleton side effects)
+    @try {
+        void *appSup = dlopen("/System/Library/PrivateFrameworks/AppSupport.framework/AppSupport", RTLD_LAZY);
+        if (appSup) {
+            typedef CFArrayRef (*CPBitmapFn)(CFDataRef, void *, int, void *);
+            CPBitmapFn createImgs = (CPBitmapFn)dlsym(appSup, "CPBitmapCreateImagesFromData");
+            if (createImgs) {
+                for (NSString *path in @[
+                    @"/var/mobile/Library/SpringBoard/HomeBackground.cpbitmap",
+                    @"/var/mobile/Library/SpringBoard/LockBackground.cpbitmap"
+                ]) {
+                    if (![[NSFileManager defaultManager] fileExistsAtPath:path]) continue;
+                    NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+                    if (!data.length) continue;
+                    CFArrayRef arr = createImgs((__bridge CFDataRef)data, NULL, 1, NULL);
+                    if (arr) {
+                        CFIndex cnt = CFArrayGetCount(arr);
+                        UIImage *result = nil;
+                        if (cnt > 0) {
+                            CGImageRef cgImg = (CGImageRef)CFArrayGetValueAtIndex(arr, 0);
+                            if (cgImg) {
+                                result = [UIImage imageWithCGImage:cgImg];
+                            }
+                        }
+                        CFRelease(arr);
+                        if (result) return result;
+                    }
+                }
+            }
+        }
+    } @catch (NSException *e) {}
+
+    // 2. Fallback: read active wallpaper image from SpringBoard's SBWallpaperController
     @try {
         Class wcCls = objc_getClass("SBWallpaperController");
         if (wcCls && [wcCls respondsToSelector:@selector(sharedInstance)]) {
             id wc = [wcCls performSelector:@selector(sharedInstance)];
-            for (NSString *key in @[@"homeScreenWallpaperView", @"lockScreenWallpaperView", @"activeWallpaperView"]) {
-                id wv = nil;
-                @try { wv = [wc valueForKey:key]; } @catch (NSException *e) {}
+            for (NSString *selName in @[@"homeScreenWallpaperView", @"lockScreenWallpaperView"]) {
+                SEL s = NSSelectorFromString(selName);
+                if (!wc || ![wc respondsToSelector:s]) continue;
+                id wv = ((id (*)(id, SEL))[wc methodForSelector:s])(wc, s);
                 if (!wv) continue;
-                for (NSString *imgKey in @[@"contentImage", @"wallpaperImage", @"image"]) {
-                    id img = nil;
-                    @try { img = [wv valueForKey:imgKey]; } @catch (NSException *e) {}
+                for (NSString *imgSelName in @[@"contentImage", @"wallpaperImage"]) {
+                    SEL is = NSSelectorFromString(imgSelName);
+                    if (![wv respondsToSelector:is]) continue;
+                    id img = ((id (*)(id, SEL))[wv methodForSelector:is])(wv, is);
                     if ([img isKindOfClass:[UIImage class]]) {
                         return (UIImage *)img;
                     }
@@ -52,29 +88,6 @@
         }
     } @catch (NSException *e) {}
 
-    // 2. Fallback: read iOS cpbitmap wallpaper files via AppSupport CPBitmapCreateImagesFromData
-    void *appSup = dlopen("/System/Library/PrivateFrameworks/AppSupport.framework/AppSupport", RTLD_LAZY);
-    if (appSup) {
-        typedef CFArrayRef (*CPBitmapFn)(CFDataRef, void *, int, void *);
-        CPBitmapFn createImgs = (CPBitmapFn)dlsym(appSup, "CPBitmapCreateImagesFromData");
-        if (createImgs) {
-            for (NSString *path in @[
-                @"/var/mobile/Library/SpringBoard/HomeBackground.cpbitmap",
-                @"/var/mobile/Library/SpringBoard/LockBackground.cpbitmap"
-            ]) {
-                NSData *data = [NSData dataWithContentsOfFile:path];
-                if (!data.length) continue;
-                CFArrayRef arr = createImgs((__bridge CFDataRef)data, NULL, 1, NULL);
-                if (arr) {
-                    NSArray *imgs = (__bridge_transfer NSArray *)arr;
-                    if (imgs.count > 0) {
-                        CGImageRef cgImg = (__bridge CGImageRef)imgs.firstObject;
-                        if (cgImg) return [UIImage imageWithCGImage:cgImg];
-                    }
-                }
-            }
-        }
-    }
     return nil;
 }
 

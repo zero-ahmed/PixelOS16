@@ -45,7 +45,7 @@ static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, 
 }
 
 static void wallpaperChangedCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [[MonetEngine sharedEngine] reloadFromWallpaper];
     });
 }
@@ -285,6 +285,10 @@ static NSInteger const kPixelQSHeaderTag = 0x50495848;
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
     if (!prefEnabled) return;
+
+    if (![MonetEngine sharedEngine].hasWallpaperSeed) {
+        [[MonetEngine sharedEngine] reloadFromWallpaper];
+    }
 
     [[HapticsManager sharedManager] playCCPullDetent];
 
@@ -558,5 +562,8 @@ static NSInteger const kPixelQSTitleTag = 0x50495854;
         NULL,
         CFNotificationSuspensionBehaviorDeliverImmediately
     );
-    [[MonetEngine sharedEngine] reloadFromWallpaper];
+    // Defer initial Monet extraction until after SpringBoard finishes launching
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [[MonetEngine sharedEngine] reloadFromWallpaper];
+    });
 }
