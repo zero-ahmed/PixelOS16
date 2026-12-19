@@ -1,0 +1,61 @@
+{
+  "minVersion": "0.1",
+  "class": "DepictionTabView",
+  "tintColor": "#174EA6",
+  "headerImage": "",
+  "tabs": [
+    {
+      "tabname": "Details",
+      "class": "DepictionStackView",
+      "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "PixelOS 16 v1.0.0",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "A **PixelOS / LineageOS** inspired Quick Settings Control Center & Taptic Engine haptics tweak for **iOS 14–16+ (arm64, Rootful & Rootless)**.\n\n### Features\n- **Stadium/Pill QS Tiles**: All Quick Settings tiles use a clean inverted monochrome style (gray bg + white icon when off, white bg + black icon when on).\n- **Circular Sliders & Volume HUD**: Clean circular pill rounding on both QS Brightness & Volume sliders and the hardware Volume HUD sidebar (no squircle double-drawing).\n- **QS Header**: Date/day header with a quick Settings shortcut that fades out smoothly as QS closes.\n- **Taptic Engine Haptics**: Tactile feedback for Control Center pull, tile toggles, slider ticks, SpringBoard taps, page dots, and lock/unlock.\n- **Bundled Wallpapers**: Includes LineageOS wallpapers.\n- **No SnowBoard Dependency**: Icons are decoupled into a separate theme package."
+        },
+        {
+          "class": "DepictionSeparatorView"
+        },
+        {
+          "class": "DepictionTableTextView",
+          "title": "Version",
+          "text": "1.0.0"
+        },
+        {
+          "class": "DepictionTableTextView",
+          "title": "Compatibility",
+          "text": "iOS 14.0+ (arm64, Rootful & Rootless)"
+        },
+        {
+          "class": "DepictionTableTextView",
+          "title": "Author",
+          "text": "zeroahmed"
+        },
+        {
+          "class": "DepictionTableButtonView",
+          "title": "Source Code on GitHub",
+          "action": "https://github.com/zero-ahmed/PixelOS16"
+        }
+      ]
+    },
+    {
+      "tabname": "Changelog",
+      "class": "DepictionStackView",
+      "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.0.0",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Initial public release for Rootful (`iphoneos-arm`) and Rootless (`iphoneos-arm64`) jailbreaks with Sileo & Zebra support.\n- Icons decoupled from the main tweak package.\n- Fixed QS brightness & volume HUD squircle double-drawing.\n- Unified all QS tiles to the inverted monochrome torch style."
+        }
+      ]
+    }
+  ]
+}

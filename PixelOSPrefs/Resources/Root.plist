@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<!-- Section 1: Master & Theme -->
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Master &amp; Theme</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>enabled</string>
+			<key>label</key>
+			<string>Enable Tweak</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>pureAMOLED</string>
+			<key>label</key>
+			<string>Pure AMOLED Pitch Black (#000000)</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>accentPreset</string>
+			<key>label</key>
+			<string>Material You Accent Color</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+			<key>validTitles</key>
+			<array>
+				<string>Pixel Blue</string>
+				<string>Lineage Teal</string>
+				<string>Sage Green</string>
+				<string>Lavender</string>
+				<string>Terracotta</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+				<integer>4</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>applySnowBoardTheme</string>
+			<key>label</key>
+			<string>One-Tap Apply SnowBoard Theme</string>
+		</dict>
+
+		<!-- Section 2: Quick Settings & Status Bar -->
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Quick Settings &amp; Status Bar</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>pillTiles</string>
+			<key>label</key>
+			<string>Enable 2x1 PixelOS QS Pill Tiles</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>liveSubtitles</string>
+			<key>label</key>
+			<string>Show Live Subtitles (Wi-Fi / BT)</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>qsHeader</string>
+			<key>label</key>
+			<string>Show QS Header Clock &amp; Settings</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>materialSliders</string>
+			<key>label</key>
+			<string>Material 3 Brightness/Volume Sliders</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+
+		<!-- Section 3: Taptic Haptic Feedback -->
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Taptic Haptic Feedback</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>hapticsMaster</string>
+			<key>label</key>
+			<string>Master Haptics Toggle</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSegmentCell</string>
+			<key>default</key>
+			<integer>1</integer>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>hapticStrength</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+			<key>validTitles</key>
+			<array>
+				<string>Light</string>
+				<string>Medium</string>
+				<string>Rigid</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>hapticsSliderTicks</string>
+			<key>label</key>
+			<string>Brightness &amp; Volume Slider Ticks</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>hapticsQSTile</string>
+			<key>label</key>
+			<string>QS Tile Toggle Haptics</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>hapticsSpringBoard</string>
+			<key>label</key>
+			<string>SpringBoard Page &amp; App Launch</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>hapticsCCPull</string>
+			<key>label</key>
+			<string>Control Center Pull Detent</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+
+		<!-- Section 4: Actions -->
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Actions</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>saveWallpapersToPhotos</string>
+			<key>label</key>
+			<string>Save LineageOS Wallpapers to Photos</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>respring</string>
+			<key>label</key>
+			<string>Respring</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>resetSettings</string>
+			<key>label</key>
+			<string>Reset All Settings</string>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>PixelOS 16</string>
+</dict>
+</plist>
