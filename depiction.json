@@ -10,7 +10,7 @@
       "views": [
         {
           "class": "DepictionSubheaderView",
-          "title": "PixelOS 16 v1.0.3",
+          "title": "PixelOS 16 v1.0.4",
           "useBoldText": true
         },
         {
@@ -23,7 +23,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "1.0.3"
+          "text": "1.0.4"
         },
         {
           "class": "DepictionTableTextView",
@@ -46,6 +46,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.0.4",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Recursively hid nested stock iOS slider background/track/fill views so the inner iOS rounded rectangle no longer draws inside the PixelOS slider.\n- Clamped the indicator line width strictly inside the slider bounds so it never protrudes past the bar edges."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.0.3",

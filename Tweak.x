@@ -170,8 +170,9 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
         fillView.backgroundColor = [monet accentPrimaryColor:isDark];
 
         if (prefSliderShowHandle) {
-            CGFloat hW = isHUD ? MAX(10.0, W * 0.56) : MIN(28.0, W * 0.44);
-            CGFloat hH = isHUD ? 3.0 : 4.0;
+            CGFloat maxInside = MAX(2.0, W - 8.0);
+            CGFloat hW = isHUD ? fmin(maxInside, W * 0.58) : fmin(maxInside, fmin(28.0, W * 0.46));
+            CGFloat hH = isHUD ? 2.5 : 3.5;
             CGFloat padY = isHUD ? 8.0 : 12.0;
             CGFloat handleY = fmax(padY, fmin(H - padY, H - fillH));
             handleView.frame = CGRectMake((W - hW) / 2.0, handleY - hH / 2.0, hW, hH);
@@ -184,13 +185,47 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
         fillView.backgroundColor = [monet accentPrimaryColor:isDark];
 
         if (prefSliderShowHandle) {
-            CGFloat hW = 4.0;
-            CGFloat hH = MIN(26.0, H * 0.48);
+            CGFloat maxInside = MAX(2.0, H - 8.0);
+            CGFloat hW = 3.5;
+            CGFloat hH = fmin(maxInside, fmin(26.0, H * 0.46));
             CGFloat padX = 12.0;
             CGFloat handleX = fmax(padX, fmin(W - padX, fillW));
             handleView.frame = CGRectMake(handleX - hW / 2.0, (H - hH) / 2.0, hW, hH);
             handleView.layer.cornerRadius = hW / 2.0;
             handleView.backgroundColor = [monet sliderHandleColor:isDark];
+        }
+    }
+}
+
+static void pixel_hideStockSliderChrome(UIView *view, CGFloat targetR, BOOL useSquircle) {
+    for (UIView *sub in view.subviews) {
+        if (sub.tag == kPixelSliderOverlayTag) continue;
+        NSString *cls = NSStringFromClass([sub class]);
+        // Keep the actual glyph/icon view visible
+        if ([cls containsString:@"CAPackageView"] || [sub isKindOfClass:[UIImageView class]] || [cls containsString:@"Glyph"]) {
+            continue;
+        }
+        if ([cls containsString:@"MaterialView"] ||
+            [cls containsString:@"Background"] ||
+            [cls containsString:@"Backdrop"] ||
+            [cls containsString:@"Track"] ||
+            [cls containsString:@"Fill"] ||
+            [cls containsString:@"ValueIndicator"] ||
+            [cls containsString:@"VisualStyling"]) {
+            sub.hidden = YES;
+            sub.alpha = 0.0;
+            continue;
+        }
+        // Any remaining wrapper container gets cleared background & matched corner so no inner iOS rect shows
+        if (sub.backgroundColor && ![sub.backgroundColor isEqual:[UIColor clearColor]]) {
+            sub.backgroundColor = [UIColor clearColor];
+        }
+        if (sub.bounds.size.width > 0 && sub.bounds.size.height > 0 &&
+            MIN(sub.bounds.size.width, sub.bounds.size.height) >= 24.0) {
+            pixel_applyCorner(sub, targetR, useSquircle);
+        }
+        if (sub.subviews.count > 0) {
+            pixel_hideStockSliderChrome(sub, targetR, useSquircle);
         }
     }
 }
@@ -202,16 +237,9 @@ static void pixel_roundSliderHierarchy(UIView *slider, BOOL isHUD) {
     BOOL useSquircle = NO;
     pixel_sliderShape(slider, isHUD, &targetR, &useSquircle);
     pixel_applyCorner(slider, targetR, useSquircle);
+    slider.backgroundColor = [UIColor clearColor];
 
-    for (UIView *sub in slider.subviews) {
-        if (sub.tag == kPixelSliderOverlayTag) continue;
-        NSString *cls = NSStringFromClass([sub class]);
-        if ([cls containsString:@"MaterialView"] || [cls containsString:@"Background"]) {
-            sub.hidden = YES;
-        } else if ([cls containsString:@"Track"]) {
-            sub.alpha = 0.0;
-        }
-    }
+    pixel_hideStockSliderChrome(slider, targetR, useSquircle);
 
     UIView *parent = slider.superview;
     int depth = 0;
