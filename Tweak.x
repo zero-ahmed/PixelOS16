@@ -185,7 +185,8 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
     CGRect sFrame = slider.frame;
 
     if (isVertical) {
-        CGFloat fillH = H * clamped;
+        CGFloat gap = isHUD ? 3.5 : 4.5;
+        CGFloat fillH = MAX(0.0, H * clamped - (prefSliderShowHandle && clamped > 0.02 ? gap : 0.0));
         fillView.frame = CGRectMake(0, H - fillH, W, fillH);
         fillView.backgroundColor = [monet accentPrimaryColor:isDark];
 
@@ -194,15 +195,16 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
             CGFloat hW = W + overhang;
             CGFloat hH = isHUD ? 3.5 : 5.0;
             CGFloat padY = isHUD ? 4.0 : 6.0;
-            CGFloat handleY = sFrame.origin.y + fmax(padY, fmin(H - padY, H - fillH));
+            CGFloat handleY = sFrame.origin.y + fmax(padY, fmin(H - padY, H - H * clamped));
             handleView.frame = CGRectMake(sFrame.origin.x - overhang / 2.0, handleY - hH / 2.0, hW, hH);
             handleView.layer.cornerRadius = hH / 2.0;
             handleView.backgroundColor = [monet accentPrimaryColor:isDark];
-            handleView.layer.borderWidth = 0.75;
-            handleView.layer.borderColor = [UIColor colorWithWhite:(isDark ? 0.0 : 1.0) alpha:0.35].CGColor;
+            handleView.layer.borderWidth = 0.0;
+            handleView.layer.borderColor = nil;
         }
     } else {
-        CGFloat fillW = W * clamped;
+        CGFloat gap = 4.5;
+        CGFloat fillW = MAX(0.0, W * clamped - (prefSliderShowHandle && clamped > 0.02 ? gap : 0.0));
         fillView.frame = CGRectMake(0, 0, fillW, H);
         fillView.backgroundColor = [monet accentPrimaryColor:isDark];
 
@@ -211,12 +213,12 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
             CGFloat hW = 5.0;
             CGFloat hH = H + overhang;
             CGFloat padX = 6.0;
-            CGFloat handleX = sFrame.origin.x + fmax(padX, fmin(W - padX, fillW));
+            CGFloat handleX = sFrame.origin.x + fmax(padX, fmin(W - padX, W * clamped));
             handleView.frame = CGRectMake(handleX - hW / 2.0, sFrame.origin.y - overhang / 2.0, hW, hH);
             handleView.layer.cornerRadius = hW / 2.0;
             handleView.backgroundColor = [monet accentPrimaryColor:isDark];
-            handleView.layer.borderWidth = 0.75;
-            handleView.layer.borderColor = [UIColor colorWithWhite:(isDark ? 0.0 : 1.0) alpha:0.35].CGColor;
+            handleView.layer.borderWidth = 0.0;
+            handleView.layer.borderColor = nil;
         }
     }
 }

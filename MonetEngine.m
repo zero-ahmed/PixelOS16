@@ -63,11 +63,70 @@
     }
 }
 
+- (UIImage *)findImageInView:(UIView *)view depth:(int)depth {
+    if (!view || depth > 5) return nil;
+    if ([view isKindOfClass:[UIImageView class]]) {
+        UIImage *img = ((UIImageView *)view).image;
+        if (img && img.CGImage && img.size.width >= 32 && img.size.height >= 32) {
+            return img;
+        }
+    }
+    for (UIView *sub in view.subviews) {
+        UIImage *found = [self findImageInView:sub depth:depth + 1];
+        if (found) return found;
+    }
+    return nil;
+}
+
+- (UIImage *)renderViewToThumbnail:(UIView *)view {
+    if (!view || view.bounds.size.width < 10 || view.bounds.size.height < 10) return nil;
+    CGSize target = CGSizeMake(32, 32);
+    UIGraphicsBeginImageContextWithOptions(target, YES, 1.0);
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    if (!ctx) {
+        UIGraphicsEndImageContext();
+        return nil;
+    }
+    CGContextScaleCTM(ctx, target.width / view.bounds.size.width, target.height / view.bounds.size.height);
+    [view.layer renderInContext:ctx];
+    UIImage *thumb = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return thumb;
+}
+
 - (UIImage *)safeReadWallpaperImage {
     // Wait until SpringBoard UIApplication is fully up
     if (![UIApplication sharedApplication]) return nil;
 
-    // 1. Read iOS cpbitmap wallpaper files via AppSupport (safe, no SpringBoard singleton side effects)
+    // 1. Live iOS 16 PaperBoard/SBWallpaperController image or rendered thumbnail
+    @try {
+        Class wcCls = objc_getClass("SBWallpaperController");
+        if (wcCls && [wcCls respondsToSelector:@selector(sharedInstance)]) {
+            id wc = [wcCls performSelector:@selector(sharedInstance)];
+            for (NSString *selName in @[@"homeScreenWallpaperView", @"lockScreenWallpaperView", @"activeWallpaperView"]) {
+                SEL s = NSSelectorFromString(selName);
+                if (!wc || ![wc respondsToSelector:s]) continue;
+                id wv = ((id (*)(id, SEL))[wc methodForSelector:s])(wc, s);
+                if (!wv) continue;
+                for (NSString *imgSelName in @[@"contentImage", @"wallpaperImage", @"image"]) {
+                    SEL is = NSSelectorFromString(imgSelName);
+                    if (![wv respondsToSelector:is]) continue;
+                    id img = ((id (*)(id, SEL))[wv methodForSelector:is])(wv, is);
+                    if ([img isKindOfClass:[UIImage class]]) {
+                        return (UIImage *)img;
+                    }
+                }
+                if ([wv isKindOfClass:[UIView class]]) {
+                    UIImage *nested = [self findImageInView:(UIView *)wv depth:0];
+                    if (nested) return nested;
+                    UIImage *rendered = [self renderViewToThumbnail:(UIView *)wv];
+                    if (rendered) return rendered;
+                }
+            }
+        }
+    } @catch (NSException *e) {}
+
+    // 2. Fallback: read iOS cpbitmap wallpaper files via AppSupport
     @try {
         void *appSup = dlopen("/System/Library/PrivateFrameworks/AppSupport.framework/AppSupport", RTLD_LAZY);
         if (appSup) {
@@ -93,28 +152,6 @@
                         }
                         CFRelease(arr);
                         if (result) return result;
-                    }
-                }
-            }
-        }
-    } @catch (NSException *e) {}
-
-    // 2. Fallback: read active wallpaper image from SpringBoard's SBWallpaperController
-    @try {
-        Class wcCls = objc_getClass("SBWallpaperController");
-        if (wcCls && [wcCls respondsToSelector:@selector(sharedInstance)]) {
-            id wc = [wcCls performSelector:@selector(sharedInstance)];
-            for (NSString *selName in @[@"homeScreenWallpaperView", @"lockScreenWallpaperView"]) {
-                SEL s = NSSelectorFromString(selName);
-                if (!wc || ![wc respondsToSelector:s]) continue;
-                id wv = ((id (*)(id, SEL))[wc methodForSelector:s])(wc, s);
-                if (!wv) continue;
-                for (NSString *imgSelName in @[@"contentImage", @"wallpaperImage"]) {
-                    SEL is = NSSelectorFromString(imgSelName);
-                    if (![wv respondsToSelector:is]) continue;
-                    id img = ((id (*)(id, SEL))[wv methodForSelector:is])(wv, is);
-                    if ([img isKindOfClass:[UIImage class]]) {
-                        return (UIImage *)img;
                     }
                 }
             }
