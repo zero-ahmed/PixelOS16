@@ -15,6 +15,10 @@ static BOOL prefPillTiles = YES;
 static BOOL prefLiveSubtitles = YES;
 static BOOL prefQSHeader = YES;
 static BOOL prefMaterialSliders = YES;
+static BOOL prefSliderShowHandle = YES;
+static CGFloat prefBrightnessRadius = 14.0;
+static BOOL prefBrightnessSquircle = YES;
+static BOOL prefVolumeRoundPill = YES;
 
 static void loadPreferences(void) {
     NSUserDefaults *prefs = [[NSUserDefaults alloc] initWithSuiteName:kPixelPrefsSuite];
@@ -25,7 +29,11 @@ static void loadPreferences(void) {
         @"pillTiles": @YES,
         @"liveSubtitles": @YES,
         @"qsHeader": @YES,
-        @"materialSliders": @YES
+        @"materialSliders": @YES,
+        @"sliderShowHandle": @YES,
+        @"brightnessCornerRadius": @14.0,
+        @"brightnessSquircle": @YES,
+        @"volumeRoundPill": @YES
     }];
 
     prefEnabled = [prefs boolForKey:@"enabled"];
@@ -35,6 +43,10 @@ static void loadPreferences(void) {
     prefLiveSubtitles = [prefs boolForKey:@"liveSubtitles"];
     prefQSHeader = [prefs boolForKey:@"qsHeader"];
     prefMaterialSliders = [prefs boolForKey:@"materialSliders"];
+    prefSliderShowHandle = [prefs boolForKey:@"sliderShowHandle"];
+    prefBrightnessRadius = [prefs floatForKey:@"brightnessCornerRadius"];
+    prefBrightnessSquircle = [prefs boolForKey:@"brightnessSquircle"];
+    prefVolumeRoundPill = [prefs boolForKey:@"volumeRoundPill"];
 
     [[HapticsManager sharedManager] reloadPreferences];
 }
@@ -59,12 +71,24 @@ static UIColor *pixelColorFromHex(uint32_t hex, CGFloat alpha) {
 
 static NSInteger const kPixelSliderOverlayTag = 0x50495853;
 
-static void pixel_applyRoundedRectCorner(UIView *view, CGFloat radius) {
+static BOOL pixel_isBrightnessSlider(UIView *slider) {
+    UIResponder *resp = slider.nextResponder;
+    while (resp) {
+        NSString *cls = NSStringFromClass([resp class]);
+        if ([cls containsString:@"Display"] || [cls containsString:@"Brightness"]) {
+            return YES;
+        }
+        resp = resp.nextResponder;
+    }
+    return NO;
+}
+
+static void pixel_applyCorner(UIView *view, CGFloat radius, BOOL squircle) {
     if (!view || view.bounds.size.width <= 0 || view.bounds.size.height <= 0) return;
     CGFloat maxR = MIN(view.bounds.size.width, view.bounds.size.height) / 2.0;
-    view.layer.cornerRadius = MIN(radius, maxR);
+    view.layer.cornerRadius = fmax(0.0, MIN(radius, maxR));
     if (@available(iOS 13.0, *)) {
-        view.layer.cornerCurve = kCACornerCurveCircular;
+        view.layer.cornerCurve = squircle ? kCACornerCurveContinuous : kCACornerCurveCircular;
     }
     view.layer.masksToBounds = YES;
 }
@@ -77,6 +101,21 @@ static void pixel_applyPillCorner(UIView *view) {
         view.layer.cornerCurve = kCACornerCurveCircular;
     }
     view.layer.masksToBounds = YES;
+}
+
+static void pixel_sliderShape(UIView *slider, BOOL isHUD, CGFloat *outRadius, BOOL *outSquircle) {
+    CGFloat maxR = MIN(slider.bounds.size.width, slider.bounds.size.height) / 2.0;
+    BOOL isBrightness = (!isHUD && pixel_isBrightnessSlider(slider));
+    if (isBrightness) {
+        *outRadius = fmax(0.0, MIN(prefBrightnessRadius, maxR));
+        *outSquircle = prefBrightnessSquircle;
+    } else if (isHUD || prefVolumeRoundPill) {
+        *outRadius = maxR;
+        *outSquircle = NO;
+    } else {
+        *outRadius = fmax(0.0, MIN(prefBrightnessRadius, maxR));
+        *outSquircle = prefBrightnessSquircle;
+    }
 }
 
 static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
@@ -92,11 +131,6 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
         overlay.userInteractionEnabled = NO;
         overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
-        UIView *trackLine = [[UIView alloc] init];
-        trackLine.tag = 101;
-        trackLine.userInteractionEnabled = NO;
-        [overlay addSubview:trackLine];
-
         UIView *fillView = [[UIView alloc] init];
         fillView.tag = 102;
         fillView.userInteractionEnabled = NO;
@@ -110,62 +144,64 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
         [slider insertSubview:overlay atIndex:0];
     }
 
+    // Remove legacy long track line if present
+    UIView *oldLine = [overlay viewWithTag:101];
+    if (oldLine) [oldLine removeFromSuperview];
+
+    CGFloat targetR = 14.0;
+    BOOL useSquircle = NO;
+    pixel_sliderShape(slider, isHUD, &targetR, &useSquircle);
+
     overlay.frame = slider.bounds;
     overlay.backgroundColor = [monet sliderTrackBackgroundColor:isDark];
-    pixel_applyRoundedRectCorner(overlay, isHUD ? (MIN(slider.bounds.size.width, slider.bounds.size.height) / 2.0) : 20.0);
+    pixel_applyCorner(overlay, targetR, useSquircle);
 
-    UIView *trackLine = [overlay viewWithTag:101];
     UIView *fillView = [overlay viewWithTag:102];
     UIView *handleView = [overlay viewWithTag:103];
+    handleView.hidden = !prefSliderShowHandle;
 
     CGFloat W = overlay.bounds.size.width;
     CGFloat H = overlay.bounds.size.height;
     BOOL isVertical = (H >= W);
 
     if (isVertical) {
-        CGFloat lineW = isHUD ? 3.0 : 4.0;
-        CGFloat padY = isHUD ? 10.0 : 14.0;
-        CGFloat trackH = MAX(0.0, H - padY * 2.0);
-        trackLine.frame = CGRectMake((W - lineW) / 2.0, padY, lineW, trackH);
-        trackLine.layer.cornerRadius = lineW / 2.0;
-        trackLine.backgroundColor = [monet sliderTrackLineColor:isDark];
-
         CGFloat fillH = H * clamped;
         fillView.frame = CGRectMake(0, H - fillH, W, fillH);
         fillView.backgroundColor = [monet accentPrimaryColor:isDark];
 
-        CGFloat hW = isHUD ? MAX(10.0, W * 0.56) : MIN(28.0, W * 0.44);
-        CGFloat hH = isHUD ? 3.0 : 4.0;
-        CGFloat handleY = fmax(padY, fmin(H - padY, H - fillH));
-        handleView.frame = CGRectMake((W - hW) / 2.0, handleY - hH / 2.0, hW, hH);
-        handleView.layer.cornerRadius = hH / 2.0;
-        handleView.backgroundColor = [monet sliderHandleColor:isDark];
+        if (prefSliderShowHandle) {
+            CGFloat hW = isHUD ? MAX(10.0, W * 0.56) : MIN(28.0, W * 0.44);
+            CGFloat hH = isHUD ? 3.0 : 4.0;
+            CGFloat padY = isHUD ? 8.0 : 12.0;
+            CGFloat handleY = fmax(padY, fmin(H - padY, H - fillH));
+            handleView.frame = CGRectMake((W - hW) / 2.0, handleY - hH / 2.0, hW, hH);
+            handleView.layer.cornerRadius = hH / 2.0;
+            handleView.backgroundColor = [monet sliderHandleColor:isDark];
+        }
     } else {
-        CGFloat lineH = 4.0;
-        CGFloat padX = 14.0;
-        CGFloat trackW = MAX(0.0, W - padX * 2.0);
-        trackLine.frame = CGRectMake(padX, (H - lineH) / 2.0, trackW, lineH);
-        trackLine.layer.cornerRadius = lineH / 2.0;
-        trackLine.backgroundColor = [monet sliderTrackLineColor:isDark];
-
         CGFloat fillW = W * clamped;
         fillView.frame = CGRectMake(0, 0, fillW, H);
         fillView.backgroundColor = [monet accentPrimaryColor:isDark];
 
-        CGFloat hW = 4.0;
-        CGFloat hH = MIN(26.0, H * 0.48);
-        CGFloat handleX = fmax(padX, fmin(W - padX, fillW));
-        handleView.frame = CGRectMake(handleX - hW / 2.0, (H - hH) / 2.0, hW, hH);
-        handleView.layer.cornerRadius = hW / 2.0;
-        handleView.backgroundColor = [monet sliderHandleColor:isDark];
+        if (prefSliderShowHandle) {
+            CGFloat hW = 4.0;
+            CGFloat hH = MIN(26.0, H * 0.48);
+            CGFloat padX = 12.0;
+            CGFloat handleX = fmax(padX, fmin(W - padX, fillW));
+            handleView.frame = CGRectMake(handleX - hW / 2.0, (H - hH) / 2.0, hW, hH);
+            handleView.layer.cornerRadius = hW / 2.0;
+            handleView.backgroundColor = [monet sliderHandleColor:isDark];
+        }
     }
 }
 
 static void pixel_roundSliderHierarchy(UIView *slider, BOOL isHUD) {
     if (!slider || slider.bounds.size.width <= 0 || slider.bounds.size.height <= 0) return;
     CGFloat maxR = MIN(slider.bounds.size.width, slider.bounds.size.height) / 2.0;
-    CGFloat targetR = isHUD ? maxR : MIN(20.0, maxR);
-    pixel_applyRoundedRectCorner(slider, targetR);
+    CGFloat targetR = 14.0;
+    BOOL useSquircle = NO;
+    pixel_sliderShape(slider, isHUD, &targetR, &useSquircle);
+    pixel_applyCorner(slider, targetR, useSquircle);
 
     for (UIView *sub in slider.subviews) {
         if (sub.tag == kPixelSliderOverlayTag) continue;
@@ -188,8 +224,8 @@ static void pixel_roundSliderHierarchy(UIView *slider, BOOL isHUD) {
             if (parent.bounds.size.width > 0 && parent.bounds.size.height > 0) {
                 CGFloat pMaxR = MIN(parent.bounds.size.width, parent.bounds.size.height) / 2.0;
                 if (pMaxR <= maxR + 18.0) {
-                    CGFloat pTargetR = isHUD ? pMaxR : MIN(20.0, pMaxR);
-                    pixel_applyRoundedRectCorner(parent, pTargetR);
+                    CGFloat pTargetR = (isHUD || (!pixel_isBrightnessSlider(slider) && prefVolumeRoundPill)) ? pMaxR : fmax(0.0, MIN(prefBrightnessRadius, pMaxR));
+                    pixel_applyCorner(parent, pTargetR, useSquircle);
                     for (UIView *psub in parent.subviews) {
                         NSString *pcls = NSStringFromClass([psub class]);
                         if ([pcls containsString:@"MaterialView"] || [pcls containsString:@"Background"]) {
