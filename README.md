@@ -7,7 +7,7 @@ A **PixelOS / LineageOS** inspired Quick Settings Control Center & Taptic Engine
 - **Circular QS & Volume HUD Sliders**: Pill rounding applied across both QS Brightness & Volume sliders and the hardware Volume HUD sidebar with `kCACornerCurveCircular` (no squircle double-drawing).
 - **QS Header**: Clean date/day header with Settings shortcut that fades out as closing begins.
 - **Taptic Engine Haptics**: Pull detent, tile toggle feedback, 5% slider step ticks, SpringBoard taps, page dots, and lock/unlock pulse.
-- **Bundled LineageOS Wallpapers**: Included under `Library/Wallpaper/PixelOS16`.
+- **Lightweight**: Bundled wallpapers and SnowBoard icons are excluded to keep package size tiny.
 
 ## Installation (Sileo / Zebra / Filza)
 Add the unified repo in **Sileo**, **Zebra**, or **Cydia**:

@@ -10,12 +10,12 @@
       "views": [
         {
           "class": "DepictionSubheaderView",
-          "title": "PixelOS 16 v1.0.7",
+          "title": "PixelOS 16 v1.0.8",
           "useBoldText": true
         },
         {
           "class": "DepictionMarkdownView",
-          "markdown": "A **PixelOS / LineageOS** inspired Quick Settings Control Center & Taptic Engine haptics tweak for **iOS 14–16+ (arm64, Rootful & Rootless)**.\n\n### Features\n- **Stadium/Pill QS Tiles**: All Quick Settings tiles use a clean inverted monochrome style (gray bg + white icon when off, white bg + black icon when on).\n- **Circular Sliders & Volume HUD**: Clean circular pill rounding on both QS Brightness & Volume sliders and the hardware Volume HUD sidebar (no squircle double-drawing).\n- **QS Header**: Date/day header with a quick Settings shortcut that fades out smoothly as QS closes.\n- **Taptic Engine Haptics**: Tactile feedback for Control Center pull, tile toggles, slider ticks, SpringBoard taps, page dots, and lock/unlock.\n- **Bundled Wallpapers**: Includes LineageOS wallpapers.\n- **No SnowBoard Dependency**: Icons are decoupled into a separate theme package."
+          "markdown": "A **PixelOS / LineageOS** inspired Quick Settings Control Center & Taptic Engine haptics tweak for **iOS 14–16+ (arm64, Rootful & Rootless)**.\n\n### Features\n- **Stadium/Pill QS Tiles**: All Quick Settings tiles use a clean inverted monochrome style (gray bg + white icon when off, white bg + black icon when on).\n- **Circular Sliders & Volume HUD**: Clean circular pill rounding on both QS Brightness & Volume sliders and the hardware Volume HUD sidebar (no squircle double-drawing).\n- **QS Header**: Date/day header with a quick Settings shortcut that fades out smoothly as QS closes.\n- **Taptic Engine Haptics**: Tactile feedback for Control Center pull, tile toggles, slider ticks, SpringBoard taps, page dots, and lock/unlock.\n- **Lightweight**: Bundled wallpapers and SnowBoard icons are excluded to keep package size tiny."
         },
         {
           "class": "DepictionSeparatorView"
@@ -23,7 +23,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "1.0.7"
+          "text": "1.0.8"
         },
         {
           "class": "DepictionTableTextView",
@@ -46,6 +46,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.0.8",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Removed bundled LineageOS wallpapers and the **Save LineageOS Wallpapers to Photos** button to drastically reduce package size (~7 MB → tiny)."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.0.7",
