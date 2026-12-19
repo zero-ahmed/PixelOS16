@@ -7,7 +7,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = PixelOS16
 
-PixelOS16_FILES = Tweak.x HapticsManager.m
+PixelOS16_FILES = Tweak.x HapticsManager.m MonetEngine.m
 PixelOS16_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-variable
 PixelOS16_FRAMEWORKS = UIKit Foundation CoreGraphics AudioToolbox QuartzCore
 

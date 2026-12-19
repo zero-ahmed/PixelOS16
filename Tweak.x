@@ -2,6 +2,7 @@
 #import <Foundation/Foundation.h>
 #import <rootless.h>
 #import "HapticsManager.h"
+#import "MonetEngine.h"
 
 static NSString *const kPixelPrefsSuite = @"com.zeroahmed.pixelos16";
 static NSString *const kPixelReloadNotification = @"com.zeroahmed.pixelos16/reloadPrefs";
@@ -40,6 +41,13 @@ static void loadPreferences(void) {
 
 static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
     loadPreferences();
+    [[MonetEngine sharedEngine] reloadFromWallpaper];
+}
+
+static void wallpaperChangedCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [[MonetEngine sharedEngine] reloadFromWallpaper];
+    });
 }
 
 static UIColor *pixelColorFromHex(uint32_t hex, CGFloat alpha) {
@@ -49,8 +57,16 @@ static UIColor *pixelColorFromHex(uint32_t hex, CGFloat alpha) {
                            alpha:alpha];
 }
 
-static UIColor *pixelInactiveTileColor(BOOL isDark) {
-    return isDark ? pixelColorFromHex(0x14161A, 0.92) : pixelColorFromHex(0x3C4043, 0.78);
+static NSInteger const kPixelSliderOverlayTag = 0x50495853;
+
+static void pixel_applyRoundedRectCorner(UIView *view, CGFloat radius) {
+    if (!view || view.bounds.size.width <= 0 || view.bounds.size.height <= 0) return;
+    CGFloat maxR = MIN(view.bounds.size.width, view.bounds.size.height) / 2.0;
+    view.layer.cornerRadius = MIN(radius, maxR);
+    if (@available(iOS 13.0, *)) {
+        view.layer.cornerCurve = kCACornerCurveCircular;
+    }
+    view.layer.masksToBounds = YES;
 }
 
 static void pixel_applyPillCorner(UIView *view) {
@@ -63,26 +79,104 @@ static void pixel_applyPillCorner(UIView *view) {
     view.layer.masksToBounds = YES;
 }
 
-static void pixel_roundSliderHierarchy(UIView *slider) {
+static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
     if (!slider || slider.bounds.size.width <= 0 || slider.bounds.size.height <= 0) return;
-    CGFloat radius = MIN(slider.bounds.size.width, slider.bounds.size.height) / 2.0;
-    pixel_applyPillCorner(slider);
+    BOOL isDark = (slider.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+    MonetEngine *monet = [MonetEngine sharedEngine];
+    float clamped = fmaxf(0.0f, fminf(1.0f, value));
 
-    // Round internal background / material views so no squircle draws behind the circular pill
+    UIView *overlay = [slider viewWithTag:kPixelSliderOverlayTag];
+    if (!overlay) {
+        overlay = [[UIView alloc] initWithFrame:slider.bounds];
+        overlay.tag = kPixelSliderOverlayTag;
+        overlay.userInteractionEnabled = NO;
+        overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+
+        UIView *trackLine = [[UIView alloc] init];
+        trackLine.tag = 101;
+        trackLine.userInteractionEnabled = NO;
+        [overlay addSubview:trackLine];
+
+        UIView *fillView = [[UIView alloc] init];
+        fillView.tag = 102;
+        fillView.userInteractionEnabled = NO;
+        [overlay addSubview:fillView];
+
+        UIView *handleView = [[UIView alloc] init];
+        handleView.tag = 103;
+        handleView.userInteractionEnabled = NO;
+        [overlay addSubview:handleView];
+
+        [slider insertSubview:overlay atIndex:0];
+    }
+
+    overlay.frame = slider.bounds;
+    overlay.backgroundColor = [monet sliderTrackBackgroundColor:isDark];
+    pixel_applyRoundedRectCorner(overlay, isHUD ? (MIN(slider.bounds.size.width, slider.bounds.size.height) / 2.0) : 20.0);
+
+    UIView *trackLine = [overlay viewWithTag:101];
+    UIView *fillView = [overlay viewWithTag:102];
+    UIView *handleView = [overlay viewWithTag:103];
+
+    CGFloat W = overlay.bounds.size.width;
+    CGFloat H = overlay.bounds.size.height;
+    BOOL isVertical = (H >= W);
+
+    if (isVertical) {
+        CGFloat lineW = isHUD ? 3.0 : 4.0;
+        CGFloat padY = isHUD ? 10.0 : 14.0;
+        CGFloat trackH = MAX(0.0, H - padY * 2.0);
+        trackLine.frame = CGRectMake((W - lineW) / 2.0, padY, lineW, trackH);
+        trackLine.layer.cornerRadius = lineW / 2.0;
+        trackLine.backgroundColor = [monet sliderTrackLineColor:isDark];
+
+        CGFloat fillH = H * clamped;
+        fillView.frame = CGRectMake(0, H - fillH, W, fillH);
+        fillView.backgroundColor = [monet accentPrimaryColor:isDark];
+
+        CGFloat hW = isHUD ? MAX(10.0, W * 0.56) : MIN(28.0, W * 0.44);
+        CGFloat hH = isHUD ? 3.0 : 4.0;
+        CGFloat handleY = fmax(padY, fmin(H - padY, H - fillH));
+        handleView.frame = CGRectMake((W - hW) / 2.0, handleY - hH / 2.0, hW, hH);
+        handleView.layer.cornerRadius = hH / 2.0;
+        handleView.backgroundColor = [monet sliderHandleColor:isDark];
+    } else {
+        CGFloat lineH = 4.0;
+        CGFloat padX = 14.0;
+        CGFloat trackW = MAX(0.0, W - padX * 2.0);
+        trackLine.frame = CGRectMake(padX, (H - lineH) / 2.0, trackW, lineH);
+        trackLine.layer.cornerRadius = lineH / 2.0;
+        trackLine.backgroundColor = [monet sliderTrackLineColor:isDark];
+
+        CGFloat fillW = W * clamped;
+        fillView.frame = CGRectMake(0, 0, fillW, H);
+        fillView.backgroundColor = [monet accentPrimaryColor:isDark];
+
+        CGFloat hW = 4.0;
+        CGFloat hH = MIN(26.0, H * 0.48);
+        CGFloat handleX = fmax(padX, fmin(W - padX, fillW));
+        handleView.frame = CGRectMake(handleX - hW / 2.0, (H - hH) / 2.0, hW, hH);
+        handleView.layer.cornerRadius = hW / 2.0;
+        handleView.backgroundColor = [monet sliderHandleColor:isDark];
+    }
+}
+
+static void pixel_roundSliderHierarchy(UIView *slider, BOOL isHUD) {
+    if (!slider || slider.bounds.size.width <= 0 || slider.bounds.size.height <= 0) return;
+    CGFloat maxR = MIN(slider.bounds.size.width, slider.bounds.size.height) / 2.0;
+    CGFloat targetR = isHUD ? maxR : MIN(20.0, maxR);
+    pixel_applyRoundedRectCorner(slider, targetR);
+
     for (UIView *sub in slider.subviews) {
+        if (sub.tag == kPixelSliderOverlayTag) continue;
         NSString *cls = NSStringFromClass([sub class]);
-        if ([cls containsString:@"MaterialView"] || [cls containsString:@"Background"] || [cls containsString:@"Track"]) {
-            if (sub.bounds.size.width > 0 && sub.bounds.size.height > 0) {
-                sub.layer.cornerRadius = MIN(sub.bounds.size.width, sub.bounds.size.height) / 2.0;
-                if (@available(iOS 13.0, *)) {
-                    sub.layer.cornerCurve = kCACornerCurveCircular;
-                }
-                sub.layer.masksToBounds = YES;
-            }
+        if ([cls containsString:@"MaterialView"] || [cls containsString:@"Background"]) {
+            sub.hidden = YES;
+        } else if ([cls containsString:@"Track"]) {
+            sub.alpha = 0.0;
         }
     }
 
-    // Walk up to Control Center / Volume HUD containers and force the exact same circular pill curve
     UIView *parent = slider.superview;
     int depth = 0;
     while (parent && depth < 6) {
@@ -92,22 +186,14 @@ static void pixel_roundSliderHierarchy(UIView *slider) {
             [cls containsString:@"ElasticSlider"] ||
             [cls containsString:@"VolumeSlider"]) {
             if (parent.bounds.size.width > 0 && parent.bounds.size.height > 0) {
-                CGFloat pRadius = MIN(parent.bounds.size.width, parent.bounds.size.height) / 2.0;
-                // Only apply circular curve to capsule-shaped containers (not expanded full-screen overlay)
-                if (pRadius <= radius + 14.0) {
-                    parent.layer.cornerRadius = pRadius;
-                    if (@available(iOS 13.0, *)) {
-                        parent.layer.cornerCurve = kCACornerCurveCircular;
-                    }
-                    parent.layer.masksToBounds = YES;
+                CGFloat pMaxR = MIN(parent.bounds.size.width, parent.bounds.size.height) / 2.0;
+                if (pMaxR <= maxR + 18.0) {
+                    CGFloat pTargetR = isHUD ? pMaxR : MIN(20.0, pMaxR);
+                    pixel_applyRoundedRectCorner(parent, pTargetR);
                     for (UIView *psub in parent.subviews) {
                         NSString *pcls = NSStringFromClass([psub class]);
                         if ([pcls containsString:@"MaterialView"] || [pcls containsString:@"Background"]) {
-                            psub.layer.cornerRadius = pRadius;
-                            if (@available(iOS 13.0, *)) {
-                                psub.layer.cornerCurve = kCACornerCurveCircular;
-                            }
-                            psub.layer.masksToBounds = YES;
+                            psub.hidden = YES;
                         }
                     }
                 }
@@ -309,9 +395,10 @@ static NSInteger const kPixelQSTitleTag = 0x50495854;
         }
     }
 
-    // All QS tiles use the same inverted torch style: gray bg + white icon (off) -> white bg + black icon (on)
-    self.backgroundColor = active ? [UIColor whiteColor] : pixelInactiveTileColor(isDark);
-    UIColor *glyphTint = active ? [UIColor blackColor] : [UIColor whiteColor];
+    // All QS tiles use calm Android 13 Monet monochrome-inverted style (gray+white off -> soft Monet white+dark on)
+    MonetEngine *monet = [MonetEngine sharedEngine];
+    self.backgroundColor = active ? [monet activeTileColor:isDark] : [monet inactiveTileColor:isDark];
+    UIColor *glyphTint = active ? [monet activeTileGlyphColor:isDark] : [monet inactiveTileGlyphColor:isDark];
     self.tintColor = glyphTint;
     pixel_applyMonochromeTintRecursive(self, glyphTint, active);
 
@@ -368,26 +455,33 @@ static NSInteger const kPixelQSTitleTag = 0x50495854;
 - (void)layoutSubviews {
     %orig;
     if (!prefEnabled || !prefMaterialSliders) return;
-    pixel_roundSliderHierarchy(self);
+    pixel_roundSliderHierarchy(self, NO);
+    pixel_updateSliderOverlay(self, self.value, NO);
 }
 
 - (void)setValue:(float)value {
     %orig;
     if (!prefEnabled) return;
+    if (prefMaterialSliders) {
+        pixel_updateSliderOverlay(self, value, NO);
+    }
     [[HapticsManager sharedManager] playSliderTickForValue:value];
 }
 
 %end
 
 // ============================================================================
-// Hardware Volume HUD Sidebar (eliminate squircle double-drawing)
+// Hardware Volume HUD Sidebar (eliminate squircle double-drawing + track line)
 // ============================================================================
 %hook SBElasticSliderView
 
 - (void)layoutSubviews {
     %orig;
     if (!prefEnabled || !prefMaterialSliders) return;
-    pixel_roundSliderHierarchy(self);
+    pixel_roundSliderHierarchy(self, YES);
+    float val = 0.5f;
+    @try { val = [[self valueForKey:@"value"] floatValue]; } @catch (NSException *e) {}
+    pixel_updateSliderOverlay(self, val, YES);
 }
 
 %end
@@ -456,4 +550,13 @@ static NSInteger const kPixelQSTitleTag = 0x50495854;
         NULL,
         CFNotificationSuspensionBehaviorDeliverImmediately
     );
+    CFNotificationCenterAddObserver(
+        CFNotificationCenterGetDarwinNotifyCenter(),
+        NULL,
+        wallpaperChangedCallback,
+        CFSTR("SBFWallpaperDidChangeNotification"),
+        NULL,
+        CFNotificationSuspensionBehaviorDeliverImmediately
+    );
+    [[MonetEngine sharedEngine] reloadFromWallpaper];
 }
