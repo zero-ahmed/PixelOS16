@@ -10,7 +10,7 @@
       "views": [
         {
           "class": "DepictionSubheaderView",
-          "title": "PixelOS 16 v1.0.4",
+          "title": "PixelOS 16 v1.0.5",
           "useBoldText": true
         },
         {
@@ -23,7 +23,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "1.0.4"
+          "text": "1.0.5"
         },
         {
           "class": "DepictionTableTextView",
@@ -46,6 +46,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.0.5",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Made the LineageOS 24 slider indicator line wider than the bar (rendered unclipped on the slider's superview).\n- Fixed accent color presets (`Pixel Blue`, `Lineage Teal`, `Sage Green`, `Lavender`, `Terracotta`, plus `Auto (Wallpaper Monet)`) so changing colors in Settings and respringing updates sliders and active tiles immediately."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.0.4",

@@ -23,11 +23,44 @@
 
 - (instancetype)init {
     if ((self = [super init])) {
-        _seedHue = 0.60; // Calm Pixel Blue fallback
-        _seedSaturation = 0.42;
+        _seedHue = 0.60; // Calm Pixel Blue default
+        _seedSaturation = 0.44;
         _hasWallpaperSeed = NO;
+        _accentPreset = 0;
     }
     return self;
+}
+
+- (void)applyPreset:(NSInteger)preset {
+    _accentPreset = preset;
+    if (preset == 5) {
+        [self reloadFromWallpaper];
+        return;
+    }
+    // Explicit preset colors (override wallpaper Monet immediately)
+    switch (preset) {
+        case 1: // Lineage Teal
+            self.seedHue = 0.48;
+            self.seedSaturation = 0.46;
+            break;
+        case 2: // Sage Green
+            self.seedHue = 0.34;
+            self.seedSaturation = 0.40;
+            break;
+        case 3: // Lavender
+            self.seedHue = 0.74;
+            self.seedSaturation = 0.40;
+            break;
+        case 4: // Terracotta
+            self.seedHue = 0.03;
+            self.seedSaturation = 0.48;
+            break;
+        case 0: // Pixel Blue
+        default:
+            self.seedHue = 0.60;
+            self.seedSaturation = 0.44;
+            break;
+    }
 }
 
 - (UIImage *)safeReadWallpaperImage {
@@ -92,6 +125,7 @@
 }
 
 - (void)reloadFromWallpaper {
+    if (self.accentPreset != 5) return;
     NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
     if (self.hasWallpaperSeed && (now - self.lastExtractTime) < 1.5) return;
     self.lastExtractTime = now;
@@ -212,18 +246,18 @@
 }
 
 - (UIColor *)activeTileColor:(BOOL)isDark {
-    // Soft Monet-tinted near-white pill (calm like Torch, subtly reflecting wallpaper hue)
-    CGFloat s = self.hasWallpaperSeed ? fmin(0.14, self.seedSaturation * 0.35) : 0.0;
+    // Soft Monet-tinted near-white pill (calm like Torch, subtly reflecting chosen accent/wallpaper hue)
+    CGFloat s = fmin(0.16, self.seedSaturation * 0.36);
     return [UIColor colorWithHue:self.seedHue saturation:s brightness:0.96 alpha:0.98];
 }
 
 - (UIColor *)activeTileGlyphColor:(BOOL)isDark {
-    CGFloat s = self.hasWallpaperSeed ? fmin(0.28, self.seedSaturation * 0.65) : 0.0;
-    return [UIColor colorWithHue:self.seedHue saturation:s brightness:0.10 alpha:1.0];
+    CGFloat s = fmin(0.32, self.seedSaturation * 0.70);
+    return [UIColor colorWithHue:self.seedHue saturation:s brightness:0.12 alpha:1.0];
 }
 
 - (UIColor *)inactiveTileColor:(BOOL)isDark {
-    CGFloat s = self.hasWallpaperSeed ? fmin(0.12, self.seedSaturation * 0.28) : 0.0;
+    CGFloat s = fmin(0.14, self.seedSaturation * 0.30);
     return isDark
         ? [UIColor colorWithHue:self.seedHue saturation:s brightness:0.12 alpha:0.92]
         : [UIColor colorWithHue:self.seedHue saturation:s brightness:0.25 alpha:0.80];

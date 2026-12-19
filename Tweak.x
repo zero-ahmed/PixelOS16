@@ -48,17 +48,19 @@ static void loadPreferences(void) {
     prefBrightnessSquircle = [prefs boolForKey:@"brightnessSquircle"];
     prefVolumeRoundPill = [prefs boolForKey:@"volumeRoundPill"];
 
+    [[MonetEngine sharedEngine] applyPreset:prefAccentPreset];
     [[HapticsManager sharedManager] reloadPreferences];
 }
 
 static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
     loadPreferences();
-    [[MonetEngine sharedEngine] reloadFromWallpaper];
 }
 
 static void wallpaperChangedCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [[MonetEngine sharedEngine] reloadFromWallpaper];
+        if (prefAccentPreset == 5) {
+            [[MonetEngine sharedEngine] reloadFromWallpaper];
+        }
     });
 }
 
@@ -70,6 +72,7 @@ static UIColor *pixelColorFromHex(uint32_t hex, CGFloat alpha) {
 }
 
 static NSInteger const kPixelSliderOverlayTag = 0x50495853;
+static NSInteger const kPixelSliderHandleTag  = 0x5049584C;
 
 static BOOL pixel_isBrightnessSlider(UIView *slider) {
     UIResponder *resp = slider.nextResponder;
@@ -157,42 +160,63 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
     pixel_applyCorner(overlay, targetR, useSquircle);
 
     UIView *fillView = [overlay viewWithTag:102];
-    UIView *handleView = [overlay viewWithTag:103];
-    handleView.hidden = !prefSliderShowHandle;
+
+    // Place the LineageOS 24 handle bar on slider.superview so it cleanly overhangs past the bar edges without clipping
+    UIView *handleHost = slider.superview;
+    UIView *handleView = handleHost ? [handleHost viewWithTag:kPixelSliderHandleTag] : nil;
+    if (handleHost && !handleView) {
+        handleView = [[UIView alloc] init];
+        handleView.tag = kPixelSliderHandleTag;
+        handleView.userInteractionEnabled = NO;
+        [handleHost addSubview:handleView];
+    }
+    if (handleHost) {
+        handleHost.layer.masksToBounds = NO;
+        [handleHost bringSubviewToFront:handleView];
+    }
+    // Remove legacy inner handle if present
+    UIView *oldInnerHandle = [overlay viewWithTag:103];
+    if (oldInnerHandle) [oldInnerHandle removeFromSuperview];
+    if (handleView) handleView.hidden = !prefSliderShowHandle;
 
     CGFloat W = overlay.bounds.size.width;
     CGFloat H = overlay.bounds.size.height;
     BOOL isVertical = (H >= W);
+    CGRect sFrame = slider.frame;
 
     if (isVertical) {
         CGFloat fillH = H * clamped;
         fillView.frame = CGRectMake(0, H - fillH, W, fillH);
         fillView.backgroundColor = [monet accentPrimaryColor:isDark];
 
-        if (prefSliderShowHandle) {
-            CGFloat maxInside = MAX(2.0, W - 8.0);
-            CGFloat hW = isHUD ? fmin(maxInside, W * 0.58) : fmin(maxInside, fmin(28.0, W * 0.46));
-            CGFloat hH = isHUD ? 2.5 : 3.5;
-            CGFloat padY = isHUD ? 8.0 : 12.0;
-            CGFloat handleY = fmax(padY, fmin(H - padY, H - fillH));
-            handleView.frame = CGRectMake((W - hW) / 2.0, handleY - hH / 2.0, hW, hH);
+        if (prefSliderShowHandle && handleView) {
+            CGFloat overhang = isHUD ? 6.0 : 8.0;
+            CGFloat hW = W + overhang;
+            CGFloat hH = isHUD ? 3.5 : 5.0;
+            CGFloat padY = isHUD ? 4.0 : 6.0;
+            CGFloat handleY = sFrame.origin.y + fmax(padY, fmin(H - padY, H - fillH));
+            handleView.frame = CGRectMake(sFrame.origin.x - overhang / 2.0, handleY - hH / 2.0, hW, hH);
             handleView.layer.cornerRadius = hH / 2.0;
-            handleView.backgroundColor = [monet sliderHandleColor:isDark];
+            handleView.backgroundColor = [monet accentPrimaryColor:isDark];
+            handleView.layer.borderWidth = 0.75;
+            handleView.layer.borderColor = [UIColor colorWithWhite:(isDark ? 0.0 : 1.0) alpha:0.35].CGColor;
         }
     } else {
         CGFloat fillW = W * clamped;
         fillView.frame = CGRectMake(0, 0, fillW, H);
         fillView.backgroundColor = [monet accentPrimaryColor:isDark];
 
-        if (prefSliderShowHandle) {
-            CGFloat maxInside = MAX(2.0, H - 8.0);
-            CGFloat hW = 3.5;
-            CGFloat hH = fmin(maxInside, fmin(26.0, H * 0.46));
-            CGFloat padX = 12.0;
-            CGFloat handleX = fmax(padX, fmin(W - padX, fillW));
-            handleView.frame = CGRectMake(handleX - hW / 2.0, (H - hH) / 2.0, hW, hH);
+        if (prefSliderShowHandle && handleView) {
+            CGFloat overhang = 8.0;
+            CGFloat hW = 5.0;
+            CGFloat hH = H + overhang;
+            CGFloat padX = 6.0;
+            CGFloat handleX = sFrame.origin.x + fmax(padX, fmin(W - padX, fillW));
+            handleView.frame = CGRectMake(handleX - hW / 2.0, sFrame.origin.y - overhang / 2.0, hW, hH);
             handleView.layer.cornerRadius = hW / 2.0;
-            handleView.backgroundColor = [monet sliderHandleColor:isDark];
+            handleView.backgroundColor = [monet accentPrimaryColor:isDark];
+            handleView.layer.borderWidth = 0.75;
+            handleView.layer.borderColor = [UIColor colorWithWhite:(isDark ? 0.0 : 1.0) alpha:0.35].CGColor;
         }
     }
 }
@@ -254,7 +278,9 @@ static void pixel_roundSliderHierarchy(UIView *slider, BOOL isHUD) {
                 if (pMaxR <= maxR + 18.0) {
                     CGFloat pTargetR = (isHUD || (!pixel_isBrightnessSlider(slider) && prefVolumeRoundPill)) ? pMaxR : fmax(0.0, MIN(prefBrightnessRadius, pMaxR));
                     pixel_applyCorner(parent, pTargetR, useSquircle);
+                    parent.layer.masksToBounds = NO;
                     for (UIView *psub in parent.subviews) {
+                        if (psub.tag == kPixelSliderHandleTag) continue;
                         NSString *pcls = NSStringFromClass([psub class]);
                         if ([pcls containsString:@"MaterialView"] || [pcls containsString:@"Background"]) {
                             psub.hidden = YES;
