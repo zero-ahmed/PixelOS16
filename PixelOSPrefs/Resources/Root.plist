@@ -51,7 +51,7 @@
 			<key>key</key>
 			<string>accentPreset</string>
 			<key>label</key>
-			<string>Material You Accent Color</string>
+			<string>Accent Color</string>
 			<key>PostNotification</key>
 			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
 			<key>validTitles</key>
@@ -61,7 +61,7 @@
 				<string>Sage Green</string>
 				<string>Lavender</string>
 				<string>Terracotta</string>
-				<string>Auto (Wallpaper Monet)</string>
+				<string>Custom Color</string>
 			</array>
 			<key>validValues</key>
 			<array>
@@ -72,6 +72,14 @@
 				<integer>4</integer>
 				<integer>5</integer>
 			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>pickCustomColor</string>
+			<key>label</key>
+			<string>Pick Custom Color (Spectrum / HSB)</string>
 		</dict>
 		<dict>
 			<key>cell</key>

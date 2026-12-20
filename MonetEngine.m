@@ -1,14 +1,25 @@
 #import "MonetEngine.h"
-#import <CoreGraphics/CoreGraphics.h>
-#import <dlfcn.h>
-#import <objc/runtime.h>
 
 @interface MonetEngine ()
-@property (nonatomic, assign) CGFloat seedHue;
-@property (nonatomic, assign) CGFloat seedSaturation;
-@property (nonatomic, assign) BOOL hasWallpaperSeed;
-@property (nonatomic, assign) NSTimeInterval lastExtractTime;
+@property (nonatomic, assign, readwrite) CGFloat seedHue;
+@property (nonatomic, assign, readwrite) CGFloat seedSaturation;
+@property (nonatomic, strong) UIColor *customColor;
 @end
+
+static UIColor *pixelHexToUIColor(NSString *hexString) {
+    if (![hexString isKindOfClass:[NSString class]] || hexString.length == 0) {
+        return nil;
+    }
+    NSString *clean = [[hexString stringByReplacingOccurrencesOfString:@"#" withString:@""]
+                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (clean.length != 6) return nil;
+    unsigned int val = 0;
+    if (![[NSScanner scannerWithString:clean] scanHexInt:&val]) return nil;
+    return [UIColor colorWithRed:((val >> 16) & 0xFF) / 255.0
+                           green:((val >> 8) & 0xFF) / 255.0
+                            blue:(val & 0xFF) / 255.0
+                           alpha:1.0];
+}
 
 @implementation MonetEngine
 
@@ -16,249 +27,80 @@
     static MonetEngine *shared = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        shared = [[self alloc] init];
+        shared = [[MonetEngine alloc] init];
     });
     return shared;
 }
 
 - (instancetype)init {
-    if ((self = [super init])) {
-        _seedHue = 0.60; // Calm Pixel Blue default
-        _seedSaturation = 0.44;
-        _hasWallpaperSeed = NO;
+    self = [super init];
+    if (self) {
+        _seedHue = 0.60;
+        _seedSaturation = 0.36;
         _accentPreset = 0;
+        _customAccentHex = @"#0B57D0";
+        _customColor = pixelHexToUIColor(_customAccentHex);
     }
     return self;
 }
 
 - (void)applyPreset:(NSInteger)preset {
-    _accentPreset = preset;
-    if (preset == 5) {
-        [self reloadFromWallpaper];
-        return;
+    [self applyPreset:preset customHex:self.customAccentHex];
+}
+
+- (void)applyPreset:(NSInteger)preset customHex:(NSString *)hex {
+    self.accentPreset = preset;
+    if (hex.length > 0) {
+        self.customAccentHex = hex;
+        UIColor *parsed = pixelHexToUIColor(hex);
+        if (parsed) {
+            self.customColor = parsed;
+        }
     }
-    // Explicit preset colors (override wallpaper Monet immediately)
+
     switch (preset) {
+        case 0: // Pixel Blue
+            self.seedHue = 0.60;
+            self.seedSaturation = 0.38;
+            break;
         case 1: // Lineage Teal
-            self.seedHue = 0.48;
-            self.seedSaturation = 0.46;
+            self.seedHue = 0.49;
+            self.seedSaturation = 0.36;
             break;
         case 2: // Sage Green
-            self.seedHue = 0.34;
-            self.seedSaturation = 0.40;
+            self.seedHue = 0.36;
+            self.seedSaturation = 0.28;
             break;
         case 3: // Lavender
-            self.seedHue = 0.74;
-            self.seedSaturation = 0.40;
+            self.seedHue = 0.75;
+            self.seedSaturation = 0.30;
             break;
         case 4: // Terracotta
-            self.seedHue = 0.03;
-            self.seedSaturation = 0.48;
+            self.seedHue = 0.05;
+            self.seedSaturation = 0.38;
             break;
-        case 0: // Pixel Blue
+        case 5: { // Custom Color (Spectrum / HSB)
+            UIColor *c = self.customColor ?: [UIColor colorWithRed:0.043 green:0.341 blue:0.816 alpha:1.0];
+            CGFloat h = 0.60, s = 0.36, b = 0.85, a = 1.0;
+            if ([c getHue:&h saturation:&s brightness:&b alpha:&a]) {
+                self.seedHue = h;
+                self.seedSaturation = s;
+            }
+            break;
+        }
         default:
             self.seedHue = 0.60;
-            self.seedSaturation = 0.44;
+            self.seedSaturation = 0.38;
             break;
     }
 }
 
-- (UIImage *)findImageInView:(UIView *)view depth:(int)depth {
-    if (!view || depth > 5) return nil;
-    if ([view isKindOfClass:[UIImageView class]]) {
-        UIImage *img = ((UIImageView *)view).image;
-        if (img && img.CGImage && img.size.width >= 32 && img.size.height >= 32) {
-            return img;
-        }
-    }
-    for (UIView *sub in view.subviews) {
-        UIImage *found = [self findImageInView:sub depth:depth + 1];
-        if (found) return found;
-    }
-    return nil;
-}
-
-- (UIImage *)renderViewToThumbnail:(UIView *)view {
-    if (!view || view.bounds.size.width < 10 || view.bounds.size.height < 10) return nil;
-    CGSize target = CGSizeMake(32, 32);
-    UIGraphicsBeginImageContextWithOptions(target, YES, 1.0);
-    CGContextRef ctx = UIGraphicsGetCurrentContext();
-    if (!ctx) {
-        UIGraphicsEndImageContext();
-        return nil;
-    }
-    CGContextScaleCTM(ctx, target.width / view.bounds.size.width, target.height / view.bounds.size.height);
-    [view.layer renderInContext:ctx];
-    UIImage *thumb = UIGraphicsGetImageFromCurrentImageContext();
-    UIGraphicsEndImageContext();
-    return thumb;
-}
-
-- (UIImage *)safeReadWallpaperImage {
-    // Wait until SpringBoard UIApplication is fully up
-    if (![UIApplication sharedApplication]) return nil;
-
-    // 1. Live iOS 16 PaperBoard/SBWallpaperController image or rendered thumbnail
-    @try {
-        Class wcCls = objc_getClass("SBWallpaperController");
-        if (wcCls && [wcCls respondsToSelector:@selector(sharedInstance)]) {
-            id wc = [wcCls performSelector:@selector(sharedInstance)];
-            for (NSString *selName in @[@"homeScreenWallpaperView", @"lockScreenWallpaperView", @"activeWallpaperView"]) {
-                SEL s = NSSelectorFromString(selName);
-                if (!wc || ![wc respondsToSelector:s]) continue;
-                id wv = ((id (*)(id, SEL))[wc methodForSelector:s])(wc, s);
-                if (!wv) continue;
-                for (NSString *imgSelName in @[@"contentImage", @"wallpaperImage", @"image"]) {
-                    SEL is = NSSelectorFromString(imgSelName);
-                    if (![wv respondsToSelector:is]) continue;
-                    id img = ((id (*)(id, SEL))[wv methodForSelector:is])(wv, is);
-                    if ([img isKindOfClass:[UIImage class]]) {
-                        return (UIImage *)img;
-                    }
-                }
-                if ([wv isKindOfClass:[UIView class]]) {
-                    UIImage *nested = [self findImageInView:(UIView *)wv depth:0];
-                    if (nested) return nested;
-                    UIImage *rendered = [self renderViewToThumbnail:(UIView *)wv];
-                    if (rendered) return rendered;
-                }
-            }
-        }
-    } @catch (NSException *e) {}
-
-    // 2. Fallback: read iOS cpbitmap wallpaper files via AppSupport
-    @try {
-        void *appSup = dlopen("/System/Library/PrivateFrameworks/AppSupport.framework/AppSupport", RTLD_LAZY);
-        if (appSup) {
-            typedef CFArrayRef (*CPBitmapFn)(CFDataRef, void *, int, void *);
-            CPBitmapFn createImgs = (CPBitmapFn)dlsym(appSup, "CPBitmapCreateImagesFromData");
-            if (createImgs) {
-                for (NSString *path in @[
-                    @"/var/mobile/Library/SpringBoard/HomeBackground.cpbitmap",
-                    @"/var/mobile/Library/SpringBoard/LockBackground.cpbitmap"
-                ]) {
-                    if (![[NSFileManager defaultManager] fileExistsAtPath:path]) continue;
-                    NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
-                    if (!data.length) continue;
-                    CFArrayRef arr = createImgs((__bridge CFDataRef)data, NULL, 1, NULL);
-                    if (arr) {
-                        CFIndex cnt = CFArrayGetCount(arr);
-                        UIImage *result = nil;
-                        if (cnt > 0) {
-                            CGImageRef cgImg = (CGImageRef)CFArrayGetValueAtIndex(arr, 0);
-                            if (cgImg) {
-                                result = [UIImage imageWithCGImage:cgImg];
-                            }
-                        }
-                        CFRelease(arr);
-                        if (result) return result;
-                    }
-                }
-            }
-        }
-    } @catch (NSException *e) {}
-
-    return nil;
-}
-
-- (void)reloadFromWallpaper {
-    if (self.accentPreset != 5) return;
-    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
-    if (self.hasWallpaperSeed && (now - self.lastExtractTime) < 1.5) return;
-    self.lastExtractTime = now;
-
-    UIImage *wp = [self safeReadWallpaperImage];
-    if (!wp || !wp.CGImage) {
-        return;
-    }
-
-    const size_t dim = 24;
-    uint8_t pixels[dim * dim * 4];
-    memset(pixels, 0, sizeof(pixels));
-
-    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-    CGContextRef ctx = CGBitmapContextCreate(pixels, dim, dim, 8, dim * 4, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-    CGColorSpaceRelease(cs);
-    if (!ctx) return;
-
-    CGContextDrawImage(ctx, CGRectMake(0, 0, dim, dim), wp.CGImage);
-    CGContextRelease(ctx);
-
-    // Lightweight 36-bin chromatic hue histogram (simplified Android 13 Monet scoring)
-    enum { bins = 36 };
-    double binWeight[bins] = {0};
-    double binHueSin[bins] = {0};
-    double binHueCos[bins] = {0};
-    double binSat[bins] = {0};
-    double totalWeight = 0.0;
-
-    for (size_t i = 0; i < dim * dim; i++) {
-        CGFloat r = pixels[i * 4 + 0] / 255.0;
-        CGFloat g = pixels[i * 4 + 1] / 255.0;
-        CGFloat b = pixels[i * 4 + 2] / 255.0;
-
-        CGFloat maxC = fmax(r, fmax(g, b));
-        CGFloat minC = fmin(r, fmin(g, b));
-        CGFloat delta = maxC - minC;
-        CGFloat val = maxC;
-        CGFloat sat = (maxC > 0.001) ? (delta / maxC) : 0.0;
-
-        // Ignore near-black, near-white, or muddy neutral pixels
-        if (val < 0.14 || (val > 0.94 && sat < 0.16) || sat < 0.12) continue;
-
-        CGFloat hue = 0.0;
-        if (delta > 0.0001) {
-            if (maxC == r) {
-                hue = fmod((g - b) / delta, 6.0);
-                if (hue < 0) hue += 6.0;
-            } else if (maxC == g) {
-                hue = ((b - r) / delta) + 2.0;
-            } else {
-                hue = ((r - g) / delta) + 4.0;
-            }
-            hue /= 6.0;
-        }
-
-        int bin = ((int)(hue * bins)) % bins;
-        double w = pow(sat, 1.8) * (0.4 + 0.6 * val);
-        double rad = hue * M_PI * 2.0;
-        binWeight[bin] += w;
-        binHueSin[bin] += sin(rad) * w;
-        binHueCos[bin] += cos(rad) * w;
-        binSat[bin] += sat * w;
-        totalWeight += w;
-    }
-
-    if (totalWeight > 0.25) {
-        int best = 0;
-        double bestScore = -1.0;
-        for (int i = 0; i < bins; i++) {
-            // Smooth score with immediate neighboring hue bins
-            int prev = (i - 1 + bins) % bins;
-            int next = (i + 1) % bins;
-            double score = binWeight[i] + 0.45 * (binWeight[prev] + binWeight[next]);
-            if (score > bestScore) {
-                bestScore = score;
-                best = i;
-            }
-        }
-        double w = binWeight[best];
-        if (w > 0.001) {
-            double avgHue = atan2(binHueSin[best], binHueCos[best]) / (M_PI * 2.0);
-            if (avgHue < 0) avgHue += 1.0;
-            double avgSat = binSat[best] / w;
-            self.seedHue = avgHue;
-            // Keep saturation tasteful & calm like Android 13 Monet (never garish neon)
-            self.seedSaturation = fmax(0.18, fmin(0.45, avgSat * 0.65));
-            self.hasWallpaperSeed = YES;
-        }
-    }
-}
-
-#pragma mark - Android 13 Monet Tonal Palette
+#pragma mark - Tonal Palette
 
 - (UIColor *)accentPrimaryColor:(BOOL)isDark {
-    // Calm Material You slider active tone (muted pastel in dark mode, clean mid-tone in light mode)
+    if (self.accentPreset == 5 && self.customColor) {
+        return self.customColor;
+    }
     CGFloat s = fmax(0.18, fmin(0.42, self.seedSaturation));
     return isDark
         ? [UIColor colorWithHue:self.seedHue saturation:s brightness:0.88 alpha:0.95]
@@ -283,7 +125,6 @@
 }
 
 - (UIColor *)activeTileColor:(BOOL)isDark {
-    // Soft Monet-tinted near-white pill (calm like Torch, subtly reflecting chosen accent/wallpaper hue)
     CGFloat s = fmin(0.16, self.seedSaturation * 0.36);
     return [UIColor colorWithHue:self.seedHue saturation:s brightness:0.96 alpha:0.98];
 }

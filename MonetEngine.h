@@ -4,13 +4,13 @@
 
 @property (nonatomic, assign, readonly) CGFloat seedHue;
 @property (nonatomic, assign, readonly) CGFloat seedSaturation;
-@property (nonatomic, assign, readonly) BOOL hasWallpaperSeed;
-@property (nonatomic, assign) NSInteger accentPreset; // 0-4 presets, 5 = Auto (Wallpaper Monet)
+@property (nonatomic, assign) NSInteger accentPreset; // 0-4 presets, 5 = Custom Color
+@property (nonatomic, copy) NSString *customAccentHex;
 
 + (instancetype)sharedEngine;
 
 - (void)applyPreset:(NSInteger)preset;
-- (void)reloadFromWallpaper;
+- (void)applyPreset:(NSInteger)preset customHex:(NSString *)hex;
 
 - (UIColor *)accentPrimaryColor:(BOOL)isDark;
 - (UIColor *)sliderTrackBackgroundColor:(BOOL)isDark;

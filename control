@@ -1,8 +1,8 @@
 Package: com.zeroahmed.pixelos16
 Name: PixelOS 16
-Version: 1.0.8
+Version: 1.0.9
 Architecture: iphoneos-arm64
-Description: PixelOS / LineageOS Quick Settings Control Center & Taptic Engine haptics for iOS 14–16+ (Rootful & Rootless). Pill QS tiles with inverted torch-style monochrome state, circular QS & volume HUD sliders, QS header, and Monet accent colors. Lightweight build without bundled wallpapers or icons.
+Description: PixelOS / LineageOS Quick Settings Control Center & Taptic Engine haptics for iOS 14–16+ (Rootful & Rootless). Pill QS tiles with inverted torch-style monochrome state, circular QS & volume HUD sliders, QS header, and custom HSB/spectrum accent color picker. Lightweight build without bundled wallpapers or icons.
 Maintainer: zeroahmed
 Author: zeroahmed
 Section: Tweaks

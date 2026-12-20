@@ -10,7 +10,7 @@
       "views": [
         {
           "class": "DepictionSubheaderView",
-          "title": "PixelOS 16 v1.0.8",
+          "title": "PixelOS 16 v1.0.9",
           "useBoldText": true
         },
         {
@@ -23,7 +23,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "1.0.8"
+          "text": "1.0.9"
         },
         {
           "class": "DepictionTableTextView",
@@ -46,6 +46,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.0.9",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Removed wallpaper Monet extraction and replaced it with a full custom **Spectrum / HSB Color Picker** (like OneHandPlus) under **Settings → PixelOS 16 → Pick Custom Color**.\n- Slider indicator line now travels all the way to and very slightly beyond the top and bottom edges of the volume and brightness sliders while smoothly tapering along rounded caps."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.0.8",

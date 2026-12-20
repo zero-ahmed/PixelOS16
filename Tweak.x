@@ -10,7 +10,8 @@ static NSString *const kPixelReloadNotification = @"com.zeroahmed.pixelos16/relo
 // Preferences
 static BOOL prefEnabled = YES;
 static BOOL prefPureAMOLED = NO;
-static NSInteger prefAccentPreset = 0; // 0: Pixel Blue, 1: Lineage Teal, 2: Sage Green, 3: Lavender, 4: Terracotta
+static NSInteger prefAccentPreset = 0; // 0: Pixel Blue, 1: Lineage Teal, 2: Sage Green, 3: Lavender, 4: Terracotta, 5: Custom Color
+static NSString *prefCustomAccentHex = @"#0B57D0";
 static BOOL prefPillTiles = YES;
 static BOOL prefLiveSubtitles = YES;
 static BOOL prefQSHeader = YES;
@@ -26,6 +27,7 @@ static void loadPreferences(void) {
         @"enabled": @YES,
         @"pureAMOLED": @NO,
         @"accentPreset": @0,
+        @"customAccentHex": @"#0B57D0",
         @"pillTiles": @YES,
         @"liveSubtitles": @YES,
         @"qsHeader": @YES,
@@ -39,6 +41,7 @@ static void loadPreferences(void) {
     prefEnabled = [prefs boolForKey:@"enabled"];
     prefPureAMOLED = [prefs boolForKey:@"pureAMOLED"];
     prefAccentPreset = [prefs integerForKey:@"accentPreset"];
+    prefCustomAccentHex = [prefs stringForKey:@"customAccentHex"] ?: @"#0B57D0";
     prefPillTiles = [prefs boolForKey:@"pillTiles"];
     prefLiveSubtitles = [prefs boolForKey:@"liveSubtitles"];
     prefQSHeader = [prefs boolForKey:@"qsHeader"];
@@ -48,20 +51,12 @@ static void loadPreferences(void) {
     prefBrightnessSquircle = [prefs boolForKey:@"brightnessSquircle"];
     prefVolumeRoundPill = [prefs boolForKey:@"volumeRoundPill"];
 
-    [[MonetEngine sharedEngine] applyPreset:prefAccentPreset];
+    [[MonetEngine sharedEngine] applyPreset:prefAccentPreset customHex:prefCustomAccentHex];
     [[HapticsManager sharedManager] reloadPreferences];
 }
 
 static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
     loadPreferences();
-}
-
-static void wallpaperChangedCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (prefAccentPreset == 5) {
-            [[MonetEngine sharedEngine] reloadFromWallpaper];
-        }
-    });
 }
 
 static UIColor *pixelColorFromHex(uint32_t hex, CGFloat alpha) {
@@ -193,16 +188,17 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
         if (prefSliderShowHandle && handleView) {
             CGFloat overhang = isHUD ? 6.0 : 8.0;
             CGFloat hH = isHUD ? 3.5 : 5.0;
-            CGFloat padY = isHUD ? 4.0 : 6.0;
-            CGFloat localY = fmax(padY, fmin(H - padY, H - H * clamped));
+            CGFloat overshootY = isHUD ? 2.0 : 3.0;
+            // Travel smoothly from slightly below bottom edge to slightly above top edge
+            CGFloat localY = (H + overshootY) - clamped * (H + 2.0 * overshootY);
             CGFloat barW = W;
             CGFloat effR = fmin(targetR, W / 2.0);
             if (effR > 0.5) {
                 CGFloat dy = 0.0;
                 if (localY < effR) {
-                    dy = effR - localY;
+                    dy = fmin(effR, effR - localY);
                 } else if (localY > H - effR) {
-                    dy = localY - (H - effR);
+                    dy = fmin(effR, localY - (H - effR));
                 }
                 if (dy > 0.0) {
                     CGFloat chord = sqrt(fmax(0.0, effR * effR - dy * dy));
@@ -227,10 +223,26 @@ static void pixel_updateSliderOverlay(UIView *slider, float value, BOOL isHUD) {
         if (prefSliderShowHandle && handleView) {
             CGFloat overhang = 8.0;
             CGFloat hW = 5.0;
-            CGFloat hH = H + overhang;
-            CGFloat padX = 6.0;
-            CGFloat handleX = sFrame.origin.x + fmax(padX, fmin(W - padX, W * clamped));
-            handleView.frame = CGRectMake(handleX - hW / 2.0, sFrame.origin.y - overhang / 2.0, hW, hH);
+            CGFloat overshootX = 3.0;
+            CGFloat localX = -overshootX + clamped * (W + 2.0 * overshootX);
+            CGFloat barH = H;
+            CGFloat effR = fmin(targetR, H / 2.0);
+            if (effR > 0.5) {
+                CGFloat dx = 0.0;
+                if (localX < effR) {
+                    dx = fmin(effR, effR - localX);
+                } else if (localX > W - effR) {
+                    dx = fmin(effR, localX - (W - effR));
+                }
+                if (dx > 0.0) {
+                    CGFloat chord = sqrt(fmax(0.0, effR * effR - dx * dx));
+                    barH = (H - 2.0 * effR) + 2.0 * chord;
+                }
+            }
+            CGFloat scaledOverhang = overhang * (H > 0.0 ? (barH / H) : 1.0);
+            CGFloat hH = fmax(18.0, barH + scaledOverhang);
+            CGFloat handleX = sFrame.origin.x + localX;
+            handleView.frame = CGRectMake(handleX - hW / 2.0, sFrame.origin.y + (H - hH) / 2.0, hW, hH);
             handleView.layer.cornerRadius = hW / 2.0;
             handleView.backgroundColor = [monet accentPrimaryColor:isDark];
             handleView.layer.borderWidth = 0.0;
@@ -393,10 +405,6 @@ static NSInteger const kPixelQSHeaderTag = 0x50495848;
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
     if (!prefEnabled) return;
-
-    if (![MonetEngine sharedEngine].hasWallpaperSeed) {
-        [[MonetEngine sharedEngine] reloadFromWallpaper];
-    }
 
     [[HapticsManager sharedManager] playCCPullDetent];
 
@@ -662,16 +670,4 @@ static NSInteger const kPixelQSTitleTag = 0x50495854;
         NULL,
         CFNotificationSuspensionBehaviorDeliverImmediately
     );
-    CFNotificationCenterAddObserver(
-        CFNotificationCenterGetDarwinNotifyCenter(),
-        NULL,
-        wallpaperChangedCallback,
-        CFSTR("SBFWallpaperDidChangeNotification"),
-        NULL,
-        CFNotificationSuspensionBehaviorDeliverImmediately
-    );
-    // Defer initial Monet extraction until after SpringBoard finishes launching
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [[MonetEngine sharedEngine] reloadFromWallpaper];
-    });
 }

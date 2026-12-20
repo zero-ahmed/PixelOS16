@@ -5,6 +5,9 @@
 static NSString *const kPixelPrefsSuite = @"com.zeroahmed.pixelos16";
 static NSString *const kPixelReloadNotification = @"com.zeroahmed.pixelos16/reloadPrefs";
 
+@interface PixelOSRootListController () <UIColorPickerViewControllerDelegate>
+@end
+
 @implementation PixelOSRootListController
 
 - (NSArray *)specifiers {
@@ -21,6 +24,39 @@ static NSString *const kPixelReloadNotification = @"com.zeroahmed.pixelos16/relo
                                                                    target:self
                                                                    action:@selector(respring)];
     self.navigationItem.rightBarButtonItem = respringBtn;
+}
+
+- (void)pickCustomColor {
+    if (@available(iOS 14.0, *)) {
+        UIColorPickerViewController *picker = [[UIColorPickerViewController alloc] init];
+        picker.delegate = self;
+        picker.supportsAlpha = NO;
+        NSUserDefaults *prefs = [[NSUserDefaults alloc] initWithSuiteName:kPixelPrefsSuite];
+        NSString *hex = [prefs stringForKey:@"customAccentHex"] ?: @"#0B57D0";
+        NSString *clean = [hex stringByReplacingOccurrencesOfString:@"#" withString:@""];
+        unsigned int val = 0;
+        [[NSScanner scannerWithString:clean] scanHexInt:&val];
+        picker.selectedColor = [UIColor colorWithRed:((val >> 16) & 0xFF) / 255.0
+                                               green:((val >> 8) & 0xFF) / 255.0
+                                                blue:(val & 0xFF) / 255.0
+                                               alpha:1.0];
+        [self presentViewController:picker animated:YES completion:nil];
+    }
+}
+
+- (void)colorPickerViewControllerDidSelectColor:(UIColorPickerViewController *)viewController API_AVAILABLE(ios(14.0)) {
+    CGFloat r = 0, g = 0, b = 0, a = 1;
+    [viewController.selectedColor getRed:&r green:&g blue:&b alpha:&a];
+    NSString *hex = [NSString stringWithFormat:@"#%02X%02X%02X",
+                     (int)round(r * 255.0), (int)round(g * 255.0), (int)round(b * 255.0)];
+    NSUserDefaults *prefs = [[NSUserDefaults alloc] initWithSuiteName:kPixelPrefsSuite];
+    [prefs setObject:hex forKey:@"customAccentHex"];
+    [prefs setInteger:5 forKey:@"accentPreset"];
+    [prefs synchronize];
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                         (__bridge CFStringRef)kPixelReloadNotification,
+                                         NULL, NULL, YES);
+    [self reloadSpecifiers];
 }
 
 - (void)applySnowBoardTheme {
@@ -42,26 +78,6 @@ static NSString *const kPixelReloadNotification = @"com.zeroahmed.pixelos16/relo
                                          (__bridge CFStringRef)kPixelReloadNotification,
                                          NULL, NULL, YES);
     [self reloadSpecifiers];
-}
-
-- (void)saveWallpapersToPhotos {
-    NSString *dir = ROOT_PATH_NS(@"/Library/Wallpaper/PixelOS16");
-    NSArray *files = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:nil];
-    NSInteger count = 0;
-    for (NSString *file in files) {
-        if ([[file pathExtension].lowercaseString isEqualToString:@"jpg"]) {
-            UIImage *img = [UIImage imageWithContentsOfFile:[dir stringByAppendingPathComponent:file]];
-            if (img) {
-                UIImageWriteToSavedPhotosAlbum(img, nil, NULL, NULL);
-                count++;
-            }
-        }
-    }
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"LineageOS Wallpapers"
-                                                                   message:[NSString stringWithFormat:@"Saved %ld wallpapers to Photos.", (long)count]
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)respring {
