@@ -10,7 +10,7 @@
       "views": [
         {
           "class": "DepictionSubheaderView",
-          "title": "PixelOS 16 v1.0.9",
+          "title": "PixelOS 16 v1.0.10",
           "useBoldText": true
         },
         {
@@ -23,7 +23,7 @@
         {
           "class": "DepictionTableTextView",
           "title": "Version",
-          "text": "1.0.9"
+          "text": "1.0.10"
         },
         {
           "class": "DepictionTableTextView",
@@ -46,6 +46,15 @@
       "tabname": "Changelog",
       "class": "DepictionStackView",
       "views": [
+        {
+          "class": "DepictionSubheaderView",
+          "title": "1.0.10",
+          "useBoldText": true
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "- Added configurable **Slider Background Color** with opacity support under **Settings → PixelOS 16 → Slider Customization → Pick Slider Background Color**."
+        },
         {
           "class": "DepictionSubheaderView",
           "title": "1.0.9",

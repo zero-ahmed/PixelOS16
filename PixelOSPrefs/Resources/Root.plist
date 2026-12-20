@@ -225,6 +225,28 @@
 			<key>PostNotification</key>
 			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.zeroahmed.pixelos16</string>
+			<key>key</key>
+			<string>useCustomSliderBg</string>
+			<key>label</key>
+			<string>Custom Slider Background Color</string>
+			<key>PostNotification</key>
+			<string>com.zeroahmed.pixelos16/reloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>pickSliderBgColor</string>
+			<key>label</key>
+			<string>Pick Slider Background Color (with Opacity)</string>
+		</dict>
 
 		<!-- Section 3: Taptic Haptic Feedback -->
 		<dict>

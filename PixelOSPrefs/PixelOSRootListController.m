@@ -6,6 +6,7 @@ static NSString *const kPixelPrefsSuite = @"com.zeroahmed.pixelos16";
 static NSString *const kPixelReloadNotification = @"com.zeroahmed.pixelos16/reloadPrefs";
 
 @interface PixelOSRootListController () <UIColorPickerViewControllerDelegate>
+@property (nonatomic, assign) NSInteger activePickerTarget; // 0 = accent, 1 = slider bg
 @end
 
 @implementation PixelOSRootListController
@@ -26,20 +27,46 @@ static NSString *const kPixelReloadNotification = @"com.zeroahmed.pixelos16/relo
     self.navigationItem.rightBarButtonItem = respringBtn;
 }
 
+- (UIColor *)pixel_colorFromHex:(NSString *)hex fallback:(UIColor *)fallback {
+    if (![hex isKindOfClass:[NSString class]] || hex.length == 0) return fallback;
+    NSString *clean = [hex stringByReplacingOccurrencesOfString:@"#" withString:@""];
+    unsigned int val = 0;
+    if (clean.length == 6 && [[NSScanner scannerWithString:clean] scanHexInt:&val]) {
+        return [UIColor colorWithRed:((val >> 16) & 0xFF) / 255.0
+                               green:((val >> 8) & 0xFF) / 255.0
+                                blue:(val & 0xFF) / 255.0
+                               alpha:1.0];
+    } else if (clean.length == 8 && [[NSScanner scannerWithString:clean] scanHexInt:&val]) {
+        return [UIColor colorWithRed:((val >> 24) & 0xFF) / 255.0
+                               green:((val >> 16) & 0xFF) / 255.0
+                                blue:((val >> 8) & 0xFF) / 255.0
+                               alpha:(val & 0xFF) / 255.0];
+    }
+    return fallback;
+}
+
 - (void)pickCustomColor {
     if (@available(iOS 14.0, *)) {
+        self.activePickerTarget = 0;
         UIColorPickerViewController *picker = [[UIColorPickerViewController alloc] init];
         picker.delegate = self;
         picker.supportsAlpha = NO;
         NSUserDefaults *prefs = [[NSUserDefaults alloc] initWithSuiteName:kPixelPrefsSuite];
         NSString *hex = [prefs stringForKey:@"customAccentHex"] ?: @"#0B57D0";
-        NSString *clean = [hex stringByReplacingOccurrencesOfString:@"#" withString:@""];
-        unsigned int val = 0;
-        [[NSScanner scannerWithString:clean] scanHexInt:&val];
-        picker.selectedColor = [UIColor colorWithRed:((val >> 16) & 0xFF) / 255.0
-                                               green:((val >> 8) & 0xFF) / 255.0
-                                                blue:(val & 0xFF) / 255.0
-                                               alpha:1.0];
+        picker.selectedColor = [self pixel_colorFromHex:hex fallback:[UIColor systemBlueColor]];
+        [self presentViewController:picker animated:YES completion:nil];
+    }
+}
+
+- (void)pickSliderBgColor {
+    if (@available(iOS 14.0, *)) {
+        self.activePickerTarget = 1;
+        UIColorPickerViewController *picker = [[UIColorPickerViewController alloc] init];
+        picker.delegate = self;
+        picker.supportsAlpha = YES;
+        NSUserDefaults *prefs = [[NSUserDefaults alloc] initWithSuiteName:kPixelPrefsSuite];
+        NSString *hex = [prefs stringForKey:@"customSliderBgHex"] ?: @"#1E242BE6";
+        picker.selectedColor = [self pixel_colorFromHex:hex fallback:[UIColor colorWithWhite:0.15 alpha:0.9]];
         [self presentViewController:picker animated:YES completion:nil];
     }
 }
@@ -47,11 +74,18 @@ static NSString *const kPixelReloadNotification = @"com.zeroahmed.pixelos16/relo
 - (void)colorPickerViewControllerDidSelectColor:(UIColorPickerViewController *)viewController API_AVAILABLE(ios(14.0)) {
     CGFloat r = 0, g = 0, b = 0, a = 1;
     [viewController.selectedColor getRed:&r green:&g blue:&b alpha:&a];
-    NSString *hex = [NSString stringWithFormat:@"#%02X%02X%02X",
-                     (int)round(r * 255.0), (int)round(g * 255.0), (int)round(b * 255.0)];
     NSUserDefaults *prefs = [[NSUserDefaults alloc] initWithSuiteName:kPixelPrefsSuite];
-    [prefs setObject:hex forKey:@"customAccentHex"];
-    [prefs setInteger:5 forKey:@"accentPreset"];
+    if (self.activePickerTarget == 1) {
+        NSString *hex = [NSString stringWithFormat:@"#%02X%02X%02X%02X",
+                         (int)round(r * 255.0), (int)round(g * 255.0), (int)round(b * 255.0), (int)round(a * 255.0)];
+        [prefs setObject:hex forKey:@"customSliderBgHex"];
+        [prefs setBool:YES forKey:@"useCustomSliderBg"];
+    } else {
+        NSString *hex = [NSString stringWithFormat:@"#%02X%02X%02X",
+                         (int)round(r * 255.0), (int)round(g * 255.0), (int)round(b * 255.0)];
+        [prefs setObject:hex forKey:@"customAccentHex"];
+        [prefs setInteger:5 forKey:@"accentPreset"];
+    }
     [prefs synchronize];
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
                                          (__bridge CFStringRef)kPixelReloadNotification,

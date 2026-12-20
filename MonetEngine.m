@@ -4,6 +4,7 @@
 @property (nonatomic, assign, readwrite) CGFloat seedHue;
 @property (nonatomic, assign, readwrite) CGFloat seedSaturation;
 @property (nonatomic, strong) UIColor *customColor;
+@property (nonatomic, strong) UIColor *customSliderBgColor;
 @end
 
 static UIColor *pixelHexToUIColor(NSString *hexString) {
@@ -12,13 +13,21 @@ static UIColor *pixelHexToUIColor(NSString *hexString) {
     }
     NSString *clean = [[hexString stringByReplacingOccurrencesOfString:@"#" withString:@""]
                        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (clean.length != 6) return nil;
     unsigned int val = 0;
-    if (![[NSScanner scannerWithString:clean] scanHexInt:&val]) return nil;
-    return [UIColor colorWithRed:((val >> 16) & 0xFF) / 255.0
-                           green:((val >> 8) & 0xFF) / 255.0
-                            blue:(val & 0xFF) / 255.0
-                           alpha:1.0];
+    if (clean.length == 6) {
+        if (![[NSScanner scannerWithString:clean] scanHexInt:&val]) return nil;
+        return [UIColor colorWithRed:((val >> 16) & 0xFF) / 255.0
+                               green:((val >> 8) & 0xFF) / 255.0
+                                blue:(val & 0xFF) / 255.0
+                               alpha:1.0];
+    } else if (clean.length == 8) {
+        if (![[NSScanner scannerWithString:clean] scanHexInt:&val]) return nil;
+        return [UIColor colorWithRed:((val >> 24) & 0xFF) / 255.0
+                               green:((val >> 16) & 0xFF) / 255.0
+                                blue:((val >> 8) & 0xFF) / 255.0
+                               alpha:(val & 0xFF) / 255.0];
+    }
+    return nil;
 }
 
 @implementation MonetEngine
@@ -40,6 +49,9 @@ static UIColor *pixelHexToUIColor(NSString *hexString) {
         _accentPreset = 0;
         _customAccentHex = @"#0B57D0";
         _customColor = pixelHexToUIColor(_customAccentHex);
+        _useCustomSliderBg = NO;
+        _customSliderBgHex = @"#1E242BE6";
+        _customSliderBgColor = pixelHexToUIColor(_customSliderBgHex);
     }
     return self;
 }
@@ -95,6 +107,17 @@ static UIColor *pixelHexToUIColor(NSString *hexString) {
     }
 }
 
+- (void)applySliderBgCustom:(BOOL)enabled hex:(NSString *)hex {
+    self.useCustomSliderBg = enabled;
+    if (hex.length > 0) {
+        self.customSliderBgHex = hex;
+        UIColor *parsed = pixelHexToUIColor(hex);
+        if (parsed) {
+            self.customSliderBgColor = parsed;
+        }
+    }
+}
+
 #pragma mark - Tonal Palette
 
 - (UIColor *)accentPrimaryColor:(BOOL)isDark {
@@ -108,6 +131,9 @@ static UIColor *pixelHexToUIColor(NSString *hexString) {
 }
 
 - (UIColor *)sliderTrackBackgroundColor:(BOOL)isDark {
+    if (self.useCustomSliderBg && self.customSliderBgColor) {
+        return self.customSliderBgColor;
+    }
     CGFloat s = fmin(0.12, self.seedSaturation * 0.30);
     return isDark
         ? [UIColor colorWithHue:self.seedHue saturation:s brightness:0.16 alpha:0.90]

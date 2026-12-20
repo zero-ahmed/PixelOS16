@@ -12,6 +12,8 @@ static BOOL prefEnabled = YES;
 static BOOL prefPureAMOLED = NO;
 static NSInteger prefAccentPreset = 0; // 0: Pixel Blue, 1: Lineage Teal, 2: Sage Green, 3: Lavender, 4: Terracotta, 5: Custom Color
 static NSString *prefCustomAccentHex = @"#0B57D0";
+static BOOL prefUseCustomSliderBg = NO;
+static NSString *prefCustomSliderBgHex = @"#1E242BE6";
 static BOOL prefPillTiles = YES;
 static BOOL prefLiveSubtitles = YES;
 static BOOL prefQSHeader = YES;
@@ -28,6 +30,8 @@ static void loadPreferences(void) {
         @"pureAMOLED": @NO,
         @"accentPreset": @0,
         @"customAccentHex": @"#0B57D0",
+        @"useCustomSliderBg": @NO,
+        @"customSliderBgHex": @"#1E242BE6",
         @"pillTiles": @YES,
         @"liveSubtitles": @YES,
         @"qsHeader": @YES,
@@ -42,6 +46,8 @@ static void loadPreferences(void) {
     prefPureAMOLED = [prefs boolForKey:@"pureAMOLED"];
     prefAccentPreset = [prefs integerForKey:@"accentPreset"];
     prefCustomAccentHex = [prefs stringForKey:@"customAccentHex"] ?: @"#0B57D0";
+    prefUseCustomSliderBg = [prefs boolForKey:@"useCustomSliderBg"];
+    prefCustomSliderBgHex = [prefs stringForKey:@"customSliderBgHex"] ?: @"#1E242BE6";
     prefPillTiles = [prefs boolForKey:@"pillTiles"];
     prefLiveSubtitles = [prefs boolForKey:@"liveSubtitles"];
     prefQSHeader = [prefs boolForKey:@"qsHeader"];
@@ -52,6 +58,7 @@ static void loadPreferences(void) {
     prefVolumeRoundPill = [prefs boolForKey:@"volumeRoundPill"];
 
     [[MonetEngine sharedEngine] applyPreset:prefAccentPreset customHex:prefCustomAccentHex];
+    [[MonetEngine sharedEngine] applySliderBgCustom:prefUseCustomSliderBg hex:prefCustomSliderBgHex];
     [[HapticsManager sharedManager] reloadPreferences];
 }
 
